@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { permissionsFor, type Permission } from '../../access/permissions';
 import { signAccessToken } from '../../access/token';
 import { db } from '../../db/client';
+import { isUniqueViolation } from '../../db/errors';
 import { organizationTable } from '../../db/schema/organization';
 import {
   createUser,
@@ -97,15 +98,6 @@ export const checkName = async (name: string): Promise<NameCheck> => {
 };
 
 const ORGANIZATION_PK_CONSTRAINT = 'organizations_pkey';
-
-const isUniqueViolation = (error: unknown, constraint: string): boolean => {
-  if (typeof error !== 'object' || error === null) return false;
-  const { code, constraint: violated } = error as {
-    code?: string;
-    constraint?: string;
-  };
-  return code === '23505' && violated === constraint;
-};
 
 export interface CreateOrganizationInput {
   organizationName: string;

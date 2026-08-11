@@ -1,8 +1,9 @@
 import argon2 from 'argon2';
+import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { UserRole } from '../../access/permissions';
-import type { Executor } from '../../db/client';
+import { db, type Executor } from '../../db/client';
 import { userTable, type userStatus } from '../../db/schema/user';
 
 export const PASSWORD_MIN_LENGTH = 12;
@@ -80,3 +81,37 @@ export const createUser = async (
   if (!created) throw new Error('User insert returned no row');
   return created;
 };
+
+export interface OrganizationUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  status: UserStatus;
+  lastLoginAt: Date | null;
+  createdAt: Date;
+}
+
+/**
+ * Every user in one organization. Scoped by `organizationId`, which the caller
+ * must take from the session — there is no code path that lists across tenants.
+ *
+ * The projection is explicit so `password_hash` cannot reach a response by
+ * someone later adding a column to the table.
+ */
+export const listByOrganization = (
+  organizationId: string,
+): Promise<OrganizationUser[]> =>
+  db
+    .select({
+      id: userTable.id,
+      name: userTable.name,
+      email: userTable.email,
+      role: userTable.role,
+      status: userTable.status,
+      lastLoginAt: userTable.lastLoginAt,
+      createdAt: userTable.createdAt,
+    })
+    .from(userTable)
+    .where(eq(userTable.organizationId, organizationId))
+    .orderBy(asc(userTable.name));

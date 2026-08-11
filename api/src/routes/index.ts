@@ -1,7 +1,9 @@
 import { Router } from 'express';
 
 import { authRouter } from './auth';
+import { invitationRouter } from './invitation';
 import { organizationRouter } from './organization';
+import { userRouter } from './user';
 
 /**
  * Root API router. Feature routers mount here, so `index.ts` only ever knows
@@ -15,6 +17,8 @@ apiRouter.get('/health', (_req, res) => {
 
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/organizations', organizationRouter);
+apiRouter.use('/invitations', invitationRouter);
+apiRouter.use('/users', userRouter);
 
 // Mounted as features land:
 // apiRouter.use('/missions', missionRouter);
