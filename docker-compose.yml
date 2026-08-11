@@ -1,0 +1,11 @@
+services:
+  postgres:
+    image: postgres:latest
+    container_name: mission-control-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mission_control}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mission_control}
+      POSTGRES_DB: ${POSTGRES_DB:-mission_control}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
