@@ -1,0 +1,110 @@
+/* Onboarding-only classes, ported from the design's document <style> block.
+   Anything reusable lives in the design system (src/styles/classical.css). */
+
+.empty-card {
+  max-width: 480px;
+  margin: 0 auto;
+  text-align: center;
+  padding: var(--space-8) var(--space-6);
+}
+.empty-card svg {
+  color: var(--color-accent-700);
+  opacity: 0.7;
+  margin-bottom: var(--space-4);
+}
+
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+.step-dot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-body);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+  opacity: 0.4;
+  font-variant-numeric: tabular-nums;
+}
+.step-dot.active {
+  opacity: 1;
+}
+.step-dot.done {
+  opacity: 0.75;
+}
+.step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--color-divider);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex: none;
+}
+.step-dot.active .step-num {
+  border-color: var(--color-accent);
+  color: var(--color-accent-700);
+}
+.step-dot.done .step-num {
+  border-color: var(--color-accent-700);
+  background: var(--color-accent-100);
+  color: var(--color-accent-700);
+}
+.step-line {
+  flex: 1;
+  height: 1px;
+  background: var(--color-divider);
+  margin: 0 var(--space-1);
+}
+
+.avail-msg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin-top: var(--space-2);
+  font-family: var(--font-body);
+}
+.org-id-hint {
+  font-size: 12px;
+  opacity: 0.55;
+  margin-top: var(--space-1);
+  font-family: var(--font-body);
+}
+
+/* Inline field + form errors. The design has no error styling of its own;
+   this reuses the availability message's weight and the same red. */
+.form-error {
+  font-size: 12px;
+  margin-top: var(--space-2);
+  font-family: var(--font-body);
+  color: #a33;
+}
+.field-error {
+  font-size: 12px;
+  margin-top: 5px;
+  font-family: var(--font-body);
+  color: #a33;
+}
+
+.dialog-wide {
+  width: 560px;
+  max-width: 92vw;
+}
+.done-check {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid var(--color-accent-700);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto var(--space-4);
+  color: var(--color-accent-700);
+}
