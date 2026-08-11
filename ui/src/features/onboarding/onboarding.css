@@ -78,21 +78,6 @@
   font-family: var(--font-body);
 }
 
-/* Inline field + form errors. The design has no error styling of its own;
-   this reuses the availability message's weight and the same red. */
-.form-error {
-  font-size: 12px;
-  margin-top: var(--space-2);
-  font-family: var(--font-body);
-  color: #a33;
-}
-.field-error {
-  font-size: 12px;
-  margin-top: 5px;
-  font-family: var(--font-body);
-  color: #a33;
-}
-
 .dialog-wide {
   width: 560px;
   max-width: 92vw;

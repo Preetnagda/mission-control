@@ -20,6 +20,8 @@ interface ErrorBody {
   issues?: Record<string, string[]>
   /** Present on the organization-name errors: too_short, reserved, taken. */
   organizationId?: string
+  /** Present on 403 forbidden — the permission the caller was missing. */
+  permission?: string
 }
 
 export class ApiError extends Error {
@@ -27,6 +29,7 @@ export class ApiError extends Error {
   readonly status: number
   readonly issues?: Record<string, string[]>
   readonly organizationId?: string
+  readonly permission?: string
 
   constructor(code: string, status: number, body?: ErrorBody) {
     super(code)
@@ -35,6 +38,7 @@ export class ApiError extends Error {
     this.status = status
     this.issues = body?.issues
     this.organizationId = body?.organizationId
+    this.permission = body?.permission
   }
 }
 
@@ -103,4 +107,64 @@ export interface CreateOrganizationInput {
 /** Creates the organization plus its first Director, and signs that Director in. */
 export function createOrganization(input: CreateOrganizationInput): Promise<Session> {
   return postJson<Session>('/organizations', input)
+}
+
+export interface LoginInput {
+  organizationId: string
+  email: string
+  password: string
+}
+
+/** Signs a user in. The three 401 causes — wrong password, unknown email and
+    unknown organization — are deliberately indistinguishable. */
+export function login(input: LoginInput): Promise<Session> {
+  return postJson<Session>('/auth/login', input)
+}
+
+export type UserStatus = 'INVITED' | 'ACTIVE' | 'SUSPENDED'
+
+export interface OrganizationUser {
+  id: string
+  name: string
+  email: string
+  role: Role
+  status: UserStatus
+  /** null until the user has logged in at least once. */
+  lastLoginAt: string | null
+  createdAt: string
+}
+
+/** Every user in the caller's own organization, sorted by name. Needs
+    `member:read`; the organization comes from the token. No paging yet. */
+export function listUsers(token: string): Promise<{ users: OrganizationUser[] }> {
+  return request<{ users: OrganizationUser[] }>('/users', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export interface InviteUserInput {
+  name: string
+  email: string
+  role: Role
+}
+
+export interface InvitationCreated {
+  user: { id: string; name: string; email: string; role: Role }
+  /** The link is returned once and cannot be retrieved again. */
+  invite: { url: string; expiresAt: string }
+}
+
+/** Creates an INVITED user plus a single-use link. Needs `member:invite`. */
+export function createInvitation(
+  token: string,
+  input: InviteUserInput,
+): Promise<InvitationCreated> {
+  return request<InvitationCreated>('/invitations', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  })
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import CreateOrganizationDialog from './CreateOrganizationDialog'
 import { ArrowRightIcon, BriefcaseIcon } from './icons'
 import './onboarding.css'
@@ -28,7 +29,7 @@ export default function OrgOnboardingPage() {
           <ArrowRightIcon />
         </button>
         <p style={{ marginTop: 'var(--space-4)', fontSize: 13, opacity: 0.65 }}>
-          Already have an organization? <a href="#">Log in</a>
+          Already have an organization? <Link to="/login">Log in</Link>
         </p>
       </div>
 

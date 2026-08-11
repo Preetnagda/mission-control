@@ -20,3 +20,12 @@ export function loadSession(): Session | null {
     return null
   }
 }
+
+/** There is no logout endpoint — dropping the token is all a client can do. */
+export function clearSession(): void {
+  localStorage.removeItem(STORAGE_KEY)
+}
+
+export function hasPermission(session: Session | null, permission: string): boolean {
+  return session?.permissions.includes(permission) ?? false
+}

@@ -1,0 +1,35 @@
+/* No login screen exists in the design project, so this follows the
+   onboarding page: a narrow centred panel under the same nav bar. */
+
+.auth-card {
+  max-width: 380px;
+  margin: 12vh auto 0;
+  padding: 0 var(--space-6);
+}
+.auth-head {
+  text-align: center;
+  margin-bottom: var(--space-6);
+}
+.auth-head h1 {
+  font-size: 32px;
+  margin-bottom: var(--space-2);
+}
+.auth-org {
+  font-size: 13px;
+  opacity: 0.65;
+}
+.auth-form {
+  display: grid;
+  gap: var(--space-3);
+}
+.auth-foot {
+  margin-top: var(--space-6);
+  text-align: center;
+  font-size: 13px;
+  opacity: 0.65;
+}
+.field-hint {
+  font-size: 11px;
+  opacity: 0.55;
+  margin-top: 5px;
+}
