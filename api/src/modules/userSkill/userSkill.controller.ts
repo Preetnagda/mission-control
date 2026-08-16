@@ -79,7 +79,7 @@ export const upsertOwnSkill: RequestHandler = async (req, res) => {
  */
 export const deleteOwnSkill: RequestHandler = async (req, res) => {
   const auth = req.auth!;
-  const { skillId } = validated(skillIdParamSchema, req);
+  const { skillId } = validated(skillIdParamSchema, req, 'params');
 
   const removed = await userSkillService.removeOwn(
     auth.organizationId,
@@ -106,7 +106,7 @@ export const deleteOwnSkill: RequestHandler = async (req, res) => {
  */
 export const listUserSkills: RequestHandler = async (req, res) => {
   const auth = req.auth!;
-  const { userId } = validated(userIdParamSchema, req);
+  const { userId } = validated(userIdParamSchema, req, 'params');
 
   if (!(await userSkillService.userInOrganization(auth.organizationId, userId))) {
     res.status(404).json({ error: 'not_found' });
@@ -131,7 +131,7 @@ export const listUserSkills: RequestHandler = async (req, res) => {
  */
 export const approveUserSkill: RequestHandler = async (req, res) => {
   const auth = req.auth!;
-  const { userId, skillId } = validated(userSkillParamSchema, req);
+  const { userId, skillId } = validated(userSkillParamSchema, req, 'params');
 
   const result = await userSkillService.approve(
     auth.organizationId,

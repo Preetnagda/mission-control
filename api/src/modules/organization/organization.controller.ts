@@ -33,7 +33,7 @@ export const createOrganizationSchema = z.object({
  * oracle for organization ids, so it needs a rate limit.
  */
 export const checkName: RequestHandler = async (req, res) => {
-  const { name } = validated(checkNameSchema, req);
+  const { name } = validated(checkNameSchema, req, 'query');
   const result = await organizationService.checkName(name);
 
   res.json({ name, ...result });

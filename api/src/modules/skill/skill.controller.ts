@@ -62,7 +62,7 @@ export const createSkill: RequestHandler = async (req, res) => {
  */
 export const deleteSkill: RequestHandler = async (req, res) => {
   const auth = req.auth!;
-  const { id } = validated(skillIdSchema, req);
+  const { id } = validated(skillIdSchema, req, 'params');
 
   const result = await skillService.remove(auth.organizationId, id);
 

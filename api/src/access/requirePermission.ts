@@ -28,3 +28,27 @@ export const requirePermission =
 
     next();
   };
+
+/**
+ * Passes when the role holds at least one of `permissions`.
+ *
+ * For endpoints every role may call but which return different things per role
+ * — reading missions needs `mission:read:any` or `mission:read:assigned`, and
+ * which one the caller holds decides how far the service scopes the query.
+ */
+export const requireAnyPermission =
+  (permissions: readonly Permission[]): RequestHandler =>
+  (req, res, next) => {
+    if (!req.auth) {
+      res.status(401).json({ error: 'unauthenticated' });
+      return;
+    }
+
+    const role = req.auth.role;
+    if (!permissions.some((permission) => can(role, permission))) {
+      res.status(403).json({ error: 'forbidden', permissions });
+      return;
+    }
+
+    next();
+  };

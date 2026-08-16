@@ -6,8 +6,8 @@ export type ValidationSource = 'body' | 'query' | 'params';
 declare global {
   namespace Express {
     interface Request {
-      /** Set by `validate`. Read it back with `validated`. */
-      valid?: unknown;
+      /** Set by `validate`, keyed by source. Read it back with `validated`. */
+      valid?: Partial<Record<ValidationSource, unknown>>;
     }
   }
 }
@@ -15,6 +15,9 @@ declare global {
 /**
  * Parses one part of the request against a schema before the handler runs, so
  * controllers only ever see input that has already been checked and coerced.
+ *
+ * Results are stored per source, so a route can validate params and body
+ * independently without one overwriting the other.
  */
 export const validate =
   <T>(schema: ZodType<T>, source: ValidationSource = 'body'): RequestHandler =>
@@ -29,7 +32,7 @@ export const validate =
       return;
     }
 
-    req.valid = result.data;
+    req.valid = { ...req.valid, [source]: result.data };
     next();
   };
 
@@ -38,7 +41,10 @@ export const validate =
  *
  * The schema argument carries the inference only — it is not re-parsed. This is
  * the single place the parsed value is cast, and it holds as long as the route
- * pairs the same schema with the handler.
+ * validated the same schema against the same source.
  */
-export const validated = <T>(_schema: ZodType<T>, req: Request): T =>
-  req.valid as T;
+export const validated = <T>(
+  _schema: ZodType<T>,
+  req: Request,
+  source: ValidationSource = 'body',
+): T => req.valid?.[source] as T;
