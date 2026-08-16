@@ -18,10 +18,15 @@ export const PERMISSIONS = [
   "member:invite",
   "member:update",
 
+  "skill:read",
+  "skill:create",
+  "skill:delete",
+
   "crew:read:any",
   "crew:read:own",
   "crew:update:any",
   "crew:update:own",
+  "crew:skill:approve",
 
   "mission:read:any",
   "mission:read:assigned",
@@ -53,8 +58,16 @@ const ROLE_PERMISSIONS = {
     "member:read",
     "member:invite",
     "member:update",
+    "skill:read",
+    "skill:create",
+    "skill:delete",
     "crew:read:any",
     "crew:update:any",
+    // Everyone owns their own profile, whatever their role — a Director may
+    // also be assignable crew.
+    "crew:read:own",
+    "crew:update:own",
+    "crew:skill:approve",
     "mission:read:any",
     "mission:create",
     "mission:update:any",
@@ -69,7 +82,12 @@ const ROLE_PERMISSIONS = {
   ],
   MISSION_LEAD: [
     "member:read",
+    "skill:read",
     "crew:read:any",
+    "crew:read:own",
+    "crew:update:own",
+    // Leads work alongside crew, so they are placed to vouch for competency.
+    "crew:skill:approve",
     "mission:read:any",
     "mission:create",
     "mission:update:own",
@@ -80,6 +98,7 @@ const ROLE_PERMISSIONS = {
     "dashboard:org:read",
   ],
   CREW_MEMBER: [
+    "skill:read",
     "crew:read:own",
     "crew:update:own",
     "mission:read:assigned",

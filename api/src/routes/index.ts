@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { authRouter } from './auth';
 import { invitationRouter } from './invitation';
 import { organizationRouter } from './organization';
+import { skillRouter } from './skill';
 import { userRouter } from './user';
 
 /**
@@ -19,6 +20,7 @@ apiRouter.use('/auth', authRouter);
 apiRouter.use('/organizations', organizationRouter);
 apiRouter.use('/invitations', invitationRouter);
 apiRouter.use('/users', userRouter);
+apiRouter.use('/skills', skillRouter);
 
 // Mounted as features land:
 // apiRouter.use('/missions', missionRouter);
