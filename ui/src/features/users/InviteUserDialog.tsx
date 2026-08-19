@@ -1,12 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
 import {
   ApiError,
   createInvitation,
   type InvitationCreated,
   type Role,
 } from '../../api/client'
-import { clearSession } from '../../auth/session'
+import { useHandleUnauthorized } from '../../auth/useHandleUnauthorized'
 import { roleLabel } from '../../lib/format'
 
 const ROLE_OPTIONS: Role[] = ['DIRECTOR', 'MISSION_LEAD', 'CREW_MEMBER']
@@ -18,8 +17,7 @@ interface Props {
 }
 
 export default function InviteUserDialog({ token, onClose }: Props) {
-  const navigate = useNavigate()
-  const { organizationId } = useParams()
+  const handleUnauthorized = useHandleUnauthorized()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -47,11 +45,7 @@ export default function InviteUserDialog({ token, onClose }: Props) {
       setFormError('Something went wrong. Please try again.')
       return
     }
-    if (error.status === 401) {
-      clearSession()
-      navigate(`/o/${organizationId}/login`, { replace: true })
-      return
-    }
+    if (handleUnauthorized(error)) return
     switch (error.code) {
       case 'email_exists':
         setEmailError('That email already has an account.')

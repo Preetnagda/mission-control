@@ -1,0 +1,40 @@
+/* Profile header, ported from the design's profile page. */
+
+.profile-head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  margin-bottom: var(--space-6);
+}
+.profile-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 1px solid var(--color-divider);
+  background: var(--color-accent-100);
+  color: var(--color-accent-700);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-heading);
+  font-size: 26px;
+  flex: none;
+}
+
+/* Approved vs self-declared, on a skill row. */
+.skill-status {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  padding: 3px 10px;
+  border-radius: calc(var(--radius-md) * 0.75);
+}
+.skill-status.approved {
+  background: var(--color-accent-100);
+  color: var(--color-accent-800);
+}
+.skill-status.self {
+  border: 1px solid var(--color-divider);
+  opacity: 0.7;
+}

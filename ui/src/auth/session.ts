@@ -29,3 +29,8 @@ export function clearSession(): void {
 export function hasPermission(session: Session | null, permission: string): boolean {
   return session?.permissions.includes(permission) ?? false
 }
+
+/** For capabilities two different permissions can reach, scoped differently. */
+export function hasAnyPermission(session: Session | null, permissions: string[]): boolean {
+  return permissions.some((permission) => hasPermission(session, permission))
+}

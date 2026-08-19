@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError, listUsers, type OrganizationUser } from '../../api/client'
-import { clearSession, hasPermission, loadSession } from '../../auth/session'
+import { hasPermission, loadSession } from '../../auth/session'
+import { useHandleUnauthorized } from '../../auth/useHandleUnauthorized'
 import { joinedLabel, roleLabel, statusColor, statusLabel } from '../../lib/format'
 import InviteUserDialog from './InviteUserDialog'
 import './users.css'
@@ -9,12 +9,11 @@ import './users.css'
 type LoadStatus = 'loading' | 'ready' | 'forbidden' | 'error'
 
 export default function UsersPage() {
-  const navigate = useNavigate()
-  const { organizationId } = useParams()
   const session = loadSession()
   const token = session?.token ?? ''
   const canRead = hasPermission(session, 'member:read')
   const canInvite = hasPermission(session, 'member:invite')
+  const handleUnauthorized = useHandleUnauthorized()
 
   const [users, setUsers] = useState<OrganizationUser[]>([])
   const [status, setStatus] = useState<LoadStatus>('loading')
@@ -34,13 +33,7 @@ export default function UsersPage() {
         setUsers(result.users)
         setStatus('ready')
       } catch (error) {
-        if (cancelled) return
-        // The token cannot be refreshed, so an expired one means logging in again.
-        if (error instanceof ApiError && error.status === 401) {
-          clearSession()
-          navigate(`/o/${organizationId}/login`, { replace: true })
-          return
-        }
+        if (cancelled || handleUnauthorized(error)) return
         setStatus(error instanceof ApiError && error.status === 403 ? 'forbidden' : 'error')
       }
     })()
@@ -48,7 +41,7 @@ export default function UsersPage() {
     return () => {
       cancelled = true
     }
-  }, [token, canRead, reloadToken, navigate, organizationId])
+  }, [token, canRead, reloadToken, handleUnauthorized])
 
   if (!canRead) {
     return (

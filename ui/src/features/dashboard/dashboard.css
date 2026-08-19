@@ -25,6 +25,28 @@
   flex-direction: column;
   gap: 2px;
 }
+/* Grouping for org-level settings. The design's sidebar is flat, so the
+   section label borrows the .kicker treatment used on page heads. */
+.sb-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sb-section {
+  margin-top: var(--space-4);
+}
+.sb-section-label {
+  font-family: var(--font-body);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.45;
+  padding: 0 var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.sb-item.sub {
+  padding-left: var(--space-4);
+}
 .sb-item {
   display: flex;
   align-items: center;
@@ -60,9 +82,69 @@
   margin-top: auto;
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-divider);
+  /* Anchors the account menu, which opens upward. */
+  position: relative;
+}
+.sb-user {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sb-user:hover {
+  background: var(--color-accent-100);
+}
+.sb-user-text {
+  flex: 1;
+  min-width: 0;
+}
+.sb-chevron {
+  flex: none;
+  opacity: 0.5;
+  transition: transform 0.15s ease;
+}
+.sb-user[aria-expanded='true'] .sb-chevron {
+  transform: rotate(180deg);
+}
+.sb-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  margin-bottom: var(--space-1);
+  padding: var(--space-1);
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  z-index: 10;
+}
+.sb-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px var(--space-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sb-menu-item:hover {
+  background: var(--color-accent-100);
+  color: var(--color-accent-700);
 }
 .sb-avatar {
   width: 30px;
@@ -79,6 +161,9 @@
 }
 .sb-foot-name {
   font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sb-foot-role {
   font-size: 11px;
@@ -87,7 +172,6 @@
 
 .main {
   padding: var(--space-6) var(--space-8) var(--space-8);
-  max-width: 1080px;
 }
 .page-head {
   display: flex;
@@ -126,4 +210,51 @@
   text-align: center;
   font-size: 14px;
   opacity: 0.6;
+}
+
+/* — grouped sections, from the design's settings and profile pages — */
+.section-title {
+  margin: 0 0 var(--space-3);
+}
+.settings-group {
+  margin-bottom: var(--space-6);
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+/* — inline add forms and row-level actions, shared by the skills screens — */
+.add-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+.add-row .field {
+  min-width: 200px;
+}
+.add-row .field-grow {
+  flex: 1;
+  max-width: 340px;
+}
+.page-note {
+  font-size: 12px;
+  opacity: 0.6;
+  margin: 0 0 var(--space-4);
+}
+.row-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.row-actions .btn {
+  font-size: 13px;
+  padding: 4px var(--space-2);
+}
+.row-error {
+  font-size: 12px;
+  color: #a33;
+  text-align: right;
 }

@@ -1,0 +1,114 @@
+/* Mission cards, from the design's missions page. */
+
+.mission-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+@media (max-width: 900px) {
+  .mission-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The design's card is a div; here the whole card is the link to the detail. */
+.card-link {
+  text-decoration: none;
+  color: inherit;
+}
+.card-link:hover {
+  border-color: var(--color-accent);
+  color: inherit;
+}
+.card-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* — detail page — */
+.back-link {
+  display: inline-block;
+  font-size: 13px;
+  margin-bottom: var(--space-3);
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+}
+.detail-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  margin-bottom: 4px;
+}
+.detail-value {
+  font-size: 14px;
+}
+.detail-description {
+  font-size: 14px;
+  white-space: pre-wrap;
+  margin: 0;
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* One button per transition the API offers, so the count varies by role,
+   status and authorship — never assume a fixed number. */
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.action-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 14px;
+}
+.action-error {
+  font-size: 12px;
+  color: #a33;
+  margin-top: var(--space-2);
+}
+
+/* — new mission form — */
+.form-stack {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 640px;
+}
+.timeline-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+.check-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-1) var(--space-3);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+}
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.check-item input {
+  accent-color: var(--color-accent);
+  width: 15px;
+  height: 15px;
+  flex: none;
+  cursor: pointer;
+}

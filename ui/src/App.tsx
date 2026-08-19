@@ -1,7 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import LoginPage from './features/auth/LoginPage'
-import DashboardLayout from './features/dashboard/DashboardLayout'
+import DashboardLayout, { DashboardIndexRedirect } from './features/dashboard/DashboardLayout'
 import OrgOnboardingPage from './features/onboarding/OrgOnboardingPage'
+import MissionDetailPage from './features/missions/MissionDetailPage'
+import MissionsPage from './features/missions/MissionsPage'
+import NewMissionPage from './features/missions/NewMissionPage'
+import ProfilePage from './features/profile/ProfilePage'
+import SkillsPage from './features/skills/SkillsPage'
 import UsersPage from './features/users/UsersPage'
 
 export default function App() {
@@ -17,8 +22,16 @@ export default function App() {
       {/* Everything for one organization hangs off /o/:organizationId.
           Further dashboard pages become child routes here. */}
       <Route path="/o/:organizationId" element={<DashboardLayout />}>
-        <Route index element={<Navigate to="users" replace />} />
+        <Route index element={<DashboardIndexRedirect />} />
         <Route path="users" element={<UsersPage />} />
+        <Route path="missions" element={<MissionsPage />} />
+        {/* Declared before the dynamic segment so "new" is never read as an id. */}
+        <Route path="missions/new" element={<NewMissionPage />} />
+        <Route path="missions/:missionId" element={<MissionDetailPage />} />
+        <Route path="skills" element={<SkillsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        {/* Own skills moved onto the profile page. */}
+        <Route path="my-skills" element={<Navigate to="../profile" replace />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

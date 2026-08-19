@@ -1,24 +1,60 @@
 import type { ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useParams } from 'react-router-dom'
-import { hasPermission, loadSession } from '../../auth/session'
-import { initials, roleLabel } from '../../lib/format'
-import { UsersIcon } from './icons'
+import { MISSION_READ_PERMISSIONS } from '../../api/client'
+import { hasAnyPermission, hasPermission, loadSession } from '../../auth/session'
+import { MissionsIcon, ProfileIcon, SkillsIcon, UsersIcon } from './icons'
+import SidebarUser from './SidebarUser'
 import './dashboard.css'
 
 interface NavItem {
   to: string
   label: string
   icon: ReactNode
-  /** Permission the session must hold for this item to appear. */
-  permission: string
+  /** The item appears when the session holds any one of these. */
+  permissions: string[]
 }
 
-/* Pages are added here as they are built. Only Users exists so far — the
-   design's Dashboard, Missions, Settings and Profile entries have no API
-   behind them yet (see "Not built yet" in docs/api.md). */
-const NAV_ITEMS: NavItem[] = [
-  { to: 'users', label: 'Users', icon: <UsersIcon />, permission: 'member:read' },
+interface NavSection {
+  /** Omitted for the top-level groups, which render without a heading. */
+  label?: string
+  items: NavItem[]
+}
+
+/* Pages are added here as they are built. The design's Dashboard entry has no
+   API behind it yet (see "Not built yet" in docs/api.md). */
+const NAV_SECTIONS: NavSection[] = [
+  {
+    items: [
+      { to: 'profile', label: 'Profile', icon: <ProfileIcon />, permissions: ['crew:read:own'] },
+    ],
+  },
+  {
+    items: [
+      { to: 'users', label: 'Users', icon: <UsersIcon />, permissions: ['member:read'] },
+      {
+        to: 'missions',
+        label: 'Missions',
+        icon: <MissionsIcon />,
+        // Crew reach the page too, but see only missions they are on.
+        permissions: MISSION_READ_PERMISSIONS,
+      },
+    ],
+  },
+  {
+    // The skill taxonomy belongs to the organization, not to a person.
+    label: 'Settings',
+    items: [{ to: 'skills', label: 'Skills', icon: <SkillsIcon />, permissions: ['skill:read'] }],
+  },
 ]
+
+/**
+ * Where the bare /o/:organizationId URL lands. Crew Members have no
+ * `member:read`, so sending everyone to Users would dead-end them.
+ */
+export function DashboardIndexRedirect() {
+  const session = loadSession()
+  return <Navigate to={hasPermission(session, 'member:read') ? 'users' : 'profile'} replace />
+}
 
 export default function DashboardLayout() {
   const { organizationId } = useParams()
@@ -28,37 +64,44 @@ export default function DashboardLayout() {
   // logging in again — with the organization id kept from the URL.
   if (!session) return <Navigate to={`/o/${organizationId}/login`} replace />
 
-
   // The token decides which organization you can read; the URL cannot override it.
   if (session.organization.id !== organizationId) {
-    return <Navigate to={`/o/${session.organization.id}/users`} replace />
+    return <Navigate to={`/o/${session.organization.id}`} replace />
   }
 
-  const visibleNavItems = NAV_ITEMS.filter((item) => hasPermission(session, item.permission))
+  // A section with nothing visible in it drops its heading too.
+  const visibleSections = NAV_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => hasAnyPermission(session, item.permissions)),
+  })).filter((section) => section.items.length > 0)
 
   return (
     <div className="shell">
       <aside className="sidebar">
         <div className="sb-brand">Mission Control</div>
         <nav className="sb-nav">
-          {visibleNavItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) => `sb-item ${isActive ? 'active' : ''}`}
+          {visibleSections.map((section, index) => (
+            <div
+              key={section.label ?? `group-${index}`}
+              className={`sb-group ${section.label ? 'sb-section' : ''}`}
             >
-              {item.icon}
-              {item.label}
-            </NavLink>
+              {section.label && <div className="sb-section-label">{section.label}</div>}
+              {section.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `sb-item ${section.label ? 'sub' : ''} ${isActive ? 'active' : ''}`
+                  }
+                >
+                  {item.icon}
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
-        <div className="sb-foot">
-          <div className="sb-avatar">{initials(session.user.name)}</div>
-          <div>
-            <div className="sb-foot-name">{session.user.name}</div>
-            <div className="sb-foot-role">{roleLabel(session.user.role)}</div>
-          </div>
-        </div>
+        <SidebarUser name={session.user.name} role={session.user.role} />
       </aside>
 
       <main className="main">
