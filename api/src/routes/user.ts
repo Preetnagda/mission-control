@@ -3,6 +3,15 @@ import { Router } from 'express';
 import { authenticate } from '../access/authenticate';
 import { requirePermission } from '../access/requirePermission';
 import { validate } from '../middleware/validate';
+import {
+  calendarQuerySchema,
+  listOwnAssignments,
+  ownCalendar,
+  requestIdParamSchema,
+  respondSchema,
+  respondToAssignment,
+  userCalendar,
+} from '../modules/assignment/assignment.controller';
 import { listUsers } from '../modules/user/user.controller';
 import {
   approveUserSkill,
@@ -37,6 +46,31 @@ userRouter.delete(
   requirePermission('crew:update:own'),
   validate(skillIdParamSchema, 'params'),
   deleteOwnSkill,
+);
+
+userRouter.get('/me/assignments', listOwnAssignments);
+
+userRouter.patch(
+  '/me/assignments/:requestId',
+  requirePermission('assignment:respond:own'),
+  validate(requestIdParamSchema, 'params'),
+  validate(respondSchema),
+  respondToAssignment,
+);
+
+userRouter.get(
+  '/me/calendar',
+  requirePermission('crew:read:own'),
+  validate(calendarQuerySchema, 'query'),
+  ownCalendar,
+);
+
+userRouter.get(
+  '/:userId/calendar',
+  requirePermission('crew:read:any'),
+  validate(userIdParamSchema, 'params'),
+  validate(calendarQuerySchema, 'query'),
+  userCalendar,
 );
 
 userRouter.get(

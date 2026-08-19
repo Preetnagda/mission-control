@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   pgEnum,
   pgTable,
@@ -71,6 +73,16 @@ export const missionTable = pgTable(
       .defaultNow(),
   },
   (table) => [
+    // Missions occupy whole weeks: Monday through Sunday. The API rejects
+    // anything else rather than snapping it, and these back that up.
+    check(
+      "missions_starts_monday",
+      sql`EXTRACT(ISODOW FROM ${table.startsAt} AT TIME ZONE 'UTC') = 1`,
+    ),
+    check(
+      "missions_ends_sunday",
+      sql`EXTRACT(ISODOW FROM ${table.endsAt} AT TIME ZONE 'UTC') = 7`,
+    ),
     index("missions_org_status_idx").on(table.organizationId, table.status),
     index("missions_org_starts_at_idx").on(table.organizationId, table.startsAt),
     index("missions_created_by_idx").on(table.createdBy),
@@ -115,6 +127,9 @@ export const missionRequirementTable = pgTable(
  * PROPOSED is what the matcher and a Mission Lead create; the crew member then
  * accepts or declines. WITHDRAWN is the lead removing someone, kept as a row
  * rather than deleted so the mission's staffing history survives.
+ *
+ * PROPOSED and ACCEPTED both hold the person's weeks. DECLINED and WITHDRAWN
+ * release them — see `crew_calendar`.
  */
 export const assignmentStatus = pgEnum("assignment_status", [
   "PROPOSED",
@@ -123,8 +138,8 @@ export const assignmentStatus = pgEnum("assignment_status", [
   "WITHDRAWN",
 ]);
 
-export const missionAssignmentTable = pgTable(
-  "mission_assignments",
+export const assignmentRequestTable = pgTable(
+  "assignment_requests",
   {
     id: uuid("id").primaryKey().defaultRandom(),
 
@@ -163,14 +178,15 @@ export const missionAssignmentTable = pgTable(
       .defaultNow(),
   },
   (table) => [
-    // Nobody is assigned to the same mission twice.
-    uniqueIndex("mission_assignments_mission_user_uq").on(
-      table.missionId,
-      table.userId,
-    ),
+    // At most one *live* request per person per mission. Declines and
+    // withdrawals accumulate as history, so a lead can see they already asked
+    // someone — and can ask again.
+    uniqueIndex("assignment_requests_live_uq")
+      .on(table.missionId, table.userId)
+      .where(sql`${table.status} IN ('PROPOSED', 'ACCEPTED')`),
     // "What am I assigned to" — the crew member's own view.
-    index("mission_assignments_user_idx").on(table.userId, table.status),
-    index("mission_assignments_org_idx").on(table.organizationId),
+    index("assignment_requests_user_idx").on(table.userId, table.status),
+    index("assignment_requests_org_idx").on(table.organizationId),
   ],
 );
 
@@ -179,5 +195,6 @@ export type NewMission = typeof missionTable.$inferInsert;
 export type MissionRequirement = typeof missionRequirementTable.$inferSelect;
 export type NewMissionRequirement =
   typeof missionRequirementTable.$inferInsert;
-export type MissionAssignment = typeof missionAssignmentTable.$inferSelect;
-export type NewMissionAssignment = typeof missionAssignmentTable.$inferInsert;
+export type AssignmentRequest = typeof assignmentRequestTable.$inferSelect;
+export type NewAssignmentRequest = typeof assignmentRequestTable.$inferInsert;
+export type AssignmentStatus = (typeof assignmentStatus.enumValues)[number];

@@ -1,22 +1,30 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import type { AuthContext } from '../../access/authenticate';
-import { can } from '../../access/permissions';
+import { can, type UserRole } from '../../access/permissions';
 import { db } from '../../db/client';
 import {
-  missionAssignmentTable,
+  assignmentRequestTable,
   missionRequirementTable,
   missionTable,
+  type AssignmentStatus,
 } from '../../db/schema/mission';
+import { crewCalendarTable } from '../../db/schema/crewCalendar';
 import { skillTable } from '../../db/schema/skill';
 import { userTable } from '../../db/schema/user';
+import { toWeekKey, weeksBetween } from '../../lib/week';
 import {
+  canEdit,
   canTransition,
   isTerminal,
+  type MissionForPolicy,
   type MissionStatus,
   transitionTargets,
   type TransitionDenial,
 } from './mission.policy';
+
+/** A request that still holds the person's weeks. */
+export const LIVE_STATUSES = ['PROPOSED', 'ACCEPTED'] as const;
 
 export interface CreateMissionInput {
   name: string;
@@ -135,13 +143,15 @@ export const list = (auth: AuthContext): Promise<MissionSummary[]> => {
 
   return base
     .innerJoin(
-      missionAssignmentTable,
-      eq(missionAssignmentTable.missionId, missionTable.id),
+      assignmentRequestTable,
+      eq(assignmentRequestTable.missionId, missionTable.id),
     )
     .where(
       and(
         eq(missionTable.organizationId, auth.organizationId),
-        eq(missionAssignmentTable.userId, auth.userId),
+        eq(assignmentRequestTable.userId, auth.userId),
+        // Someone who declined or was withdrawn stops seeing the mission.
+        inArray(assignmentRequestTable.status, [...LIVE_STATUSES]),
       ),
     )
     .orderBy(desc(missionTable.startsAt));
@@ -167,7 +177,7 @@ export interface MissionTransition {
  */
 export const availableTransitions = (
   auth: AuthContext,
-  mission: { status: MissionStatus; createdBy: string },
+  mission: MissionForPolicy,
 ): MissionTransition[] =>
   transitionTargets(mission.status)
     .filter((to) => canTransition(auth, mission, to) === null)
@@ -182,23 +192,51 @@ export interface MissionDetail extends MissionSummary {
   /** What the *calling* user may do next — see `availableTransitions`. */
   transitions: MissionTransition[];
   requirements: { skillId: string; name: string }[];
-  assignments: {
-    userId: string;
-    name: string;
-    status: string;
-    requirementId: string | null;
-  }[];
+  assignments: MissionCrewMember[];
 }
+
+export interface MissionCrewMember {
+  userId: string;
+  name: string;
+  role: UserRole;
+  status: AssignmentStatus;
+  requirementId: string | null;
+  /** Mondays, `YYYY-MM-DD`. The weeks this person is booked for. */
+  weeks: string[];
+}
+
+/**
+ * Whether anyone with the MISSION_LEAD role holds a live request on a mission.
+ * The lifecycle gate depends on it, so `getById` pays for it on every read —
+ * otherwise the UI would offer a Submit button that immediately fails.
+ */
+export const hasMissionLead = async (missionId: string): Promise<boolean> => {
+  const [row] = await db
+    .select({ id: assignmentRequestTable.id })
+    .from(assignmentRequestTable)
+    .innerJoin(userTable, eq(userTable.id, assignmentRequestTable.userId))
+    .where(
+      and(
+        eq(assignmentRequestTable.missionId, missionId),
+        eq(userTable.role, 'MISSION_LEAD'),
+        inArray(assignmentRequestTable.status, [...LIVE_STATUSES]),
+      ),
+    )
+    .limit(1);
+
+  return row !== undefined;
+};
 
 /** Whether the caller is on this mission, for `mission:read:assigned`. */
 const isAssigned = async (missionId: string, userId: string) => {
   const [row] = await db
-    .select({ id: missionAssignmentTable.id })
-    .from(missionAssignmentTable)
+    .select({ id: assignmentRequestTable.id })
+    .from(assignmentRequestTable)
     .where(
       and(
-        eq(missionAssignmentTable.missionId, missionId),
-        eq(missionAssignmentTable.userId, userId),
+        eq(assignmentRequestTable.missionId, missionId),
+        eq(assignmentRequestTable.userId, userId),
+        inArray(assignmentRequestTable.status, [...LIVE_STATUSES]),
       ),
     )
     .limit(1);
@@ -247,24 +285,190 @@ export const getById = async (
     .where(eq(missionRequirementTable.missionId, id))
     .orderBy(asc(skillTable.name));
 
+  // Weeks are aggregated in SQL rather than fetched per person: a mission with
+  // twenty crew would otherwise be twenty extra round trips.
   const assignments = await db
     .select({
       userId: userTable.id,
       name: userTable.name,
-      status: missionAssignmentTable.status,
-      requirementId: missionAssignmentTable.requirementId,
+      role: userTable.role,
+      status: assignmentRequestTable.status,
+      requirementId: assignmentRequestTable.requirementId,
+      // Aggregated as text: node-postgres has no parser for an aggregated
+      // date[] built inside a raw expression, and hands back the literal
+      // '{2026-08-17,...}' string instead of an array.
+      weeks: sql<string[]>`coalesce(
+        array_agg(
+          to_char(${crewCalendarTable.weekStart}, 'YYYY-MM-DD')
+          ORDER BY ${crewCalendarTable.weekStart}
+        ) FILTER (WHERE ${crewCalendarTable.weekStart} IS NOT NULL),
+        '{}'
+      )`.as('weeks'),
     })
-    .from(missionAssignmentTable)
-    .innerJoin(userTable, eq(userTable.id, missionAssignmentTable.userId))
-    .where(eq(missionAssignmentTable.missionId, id))
+    .from(assignmentRequestTable)
+    .innerJoin(userTable, eq(userTable.id, assignmentRequestTable.userId))
+    .leftJoin(
+      crewCalendarTable,
+      eq(crewCalendarTable.requestId, assignmentRequestTable.id),
+    )
+    .where(eq(assignmentRequestTable.missionId, id))
+    .groupBy(
+      userTable.id,
+      userTable.name,
+      userTable.role,
+      assignmentRequestTable.id,
+    )
     .orderBy(asc(userTable.name));
+
+  const hasLead = await hasMissionLead(id);
 
   return {
     ...mission,
-    transitions: availableTransitions(auth, mission),
+    transitions: availableTransitions(auth, { ...mission, hasLead }),
     requirements,
     assignments,
   };
+};
+
+export interface UpdateMissionInput extends CreateMissionInput {}
+
+export type UpdateResult =
+  | { ok: true; mission: MissionDetail }
+  | {
+      ok: false;
+      reason:
+        | 'not_found'
+        | 'forbidden'
+        | 'skill_not_found'
+        | 'mission_not_editable'
+        | 'weeks_outside_mission';
+      detail?: Record<string, unknown>;
+    };
+
+/** Only these two can be edited; anything approved is frozen but for status. */
+const EDITABLE_STATUSES: readonly MissionStatus[] = ['DRAFT', 'REJECTED'];
+
+/**
+ * Edits a mission's name, dates and requirements.
+ *
+ * Moving the dates can strand an existing booking outside the mission's own
+ * window. Rather than silently truncating someone's weeks, the edit is refused
+ * and the affected people are named — losing a booking should be a decision,
+ * not a side effect.
+ */
+export const update = async (
+  auth: AuthContext,
+  id: string,
+  input: UpdateMissionInput,
+): Promise<UpdateResult> => {
+  const [mission] = await db
+    .select({
+      status: missionTable.status,
+      createdBy: missionTable.createdBy,
+    })
+    .from(missionTable)
+    .where(
+      and(
+        eq(missionTable.id, id),
+        eq(missionTable.organizationId, auth.organizationId),
+      ),
+    )
+    .limit(1);
+
+  if (!mission) return { ok: false, reason: 'not_found' };
+  if (!canEdit(auth, { ...mission, hasLead: false })) {
+    return { ok: false, reason: 'forbidden' };
+  }
+  if (!EDITABLE_STATUSES.includes(mission.status)) {
+    return { ok: false, reason: 'mission_not_editable' };
+  }
+
+  const skillIds = [...new Set(input.skillIds)];
+  if (skillIds.length > 0) {
+    const found = await db
+      .select({ id: skillTable.id })
+      .from(skillTable)
+      .where(
+        and(
+          eq(skillTable.organizationId, auth.organizationId),
+          inArray(skillTable.id, skillIds),
+        ),
+      );
+    if (found.length !== skillIds.length) {
+      return { ok: false, reason: 'skill_not_found' };
+    }
+  }
+
+  const allowed = new Set(
+    weeksBetween(input.startsAt, input.endsAt).map(toWeekKey),
+  );
+
+  const booked = await db
+    .select({
+      name: userTable.name,
+      weekStart: crewCalendarTable.weekStart,
+    })
+    .from(crewCalendarTable)
+    .innerJoin(
+      assignmentRequestTable,
+      eq(assignmentRequestTable.id, crewCalendarTable.requestId),
+    )
+    .innerJoin(userTable, eq(userTable.id, crewCalendarTable.userId))
+    .where(
+      and(
+        eq(assignmentRequestTable.missionId, id),
+        inArray(assignmentRequestTable.status, [...LIVE_STATUSES]),
+      ),
+    );
+
+  const stranded = booked.filter(
+    (row) => !allowed.has(toWeekKey(new Date(row.weekStart))),
+  );
+
+  if (stranded.length > 0) {
+    return {
+      ok: false,
+      reason: 'weeks_outside_mission',
+      detail: {
+        stranded: stranded.map((row) => ({
+          name: row.name,
+          week: toWeekKey(new Date(row.weekStart)),
+        })),
+      },
+    };
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(missionTable)
+      .set({
+        name: input.name,
+        description: input.description ?? null,
+        startsAt: input.startsAt,
+        endsAt: input.endsAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(missionTable.id, id));
+
+    await tx
+      .delete(missionRequirementTable)
+      .where(eq(missionRequirementTable.missionId, id));
+
+    if (skillIds.length > 0) {
+      await tx.insert(missionRequirementTable).values(
+        skillIds.map((skillId) => ({
+          organizationId: auth.organizationId,
+          missionId: id,
+          skillId,
+        })),
+      );
+    }
+  });
+
+  const detail = await getById(auth, id);
+  if (!detail) throw new Error('Mission vanished after update');
+
+  return { ok: true, mission: detail };
 };
 
 export type StatusResult =
@@ -325,7 +529,11 @@ export const updateStatus = async (
 
   if (!mission) return { ok: false, reason: 'not_found' };
 
-  const denial = canTransition(auth, mission, target);
+  const denial = canTransition(
+    auth,
+    { ...mission, hasLead: await hasMissionLead(id) },
+    target,
+  );
   if (denial) return { ok: false, reason: denial };
 
   // The status predicate makes this a compare-and-set: if another request moved

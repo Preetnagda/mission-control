@@ -2,18 +2,39 @@ import type { RequestHandler } from 'express';
 import { z } from 'zod';
 
 import { missionStatus } from '../../db/schema/mission';
+import { isMonday, isSunday } from '../../lib/week';
 import { validated } from '../../middleware/validate';
 import * as missionService from './mission.service';
 
+/**
+ * Missions occupy whole weeks. The API rejects anything else rather than
+ * snapping it, so a client never has its dates silently rewritten.
+ */
+const missionFields = {
+  name: z.string().min(1).max(200),
+  description: z.string().max(5000).optional(),
+  startsAt: z.coerce
+    .date()
+    .refine(isMonday, { message: 'startsAt must be a Monday (UTC)' }),
+  endsAt: z.coerce
+    .date()
+    .refine(isSunday, { message: 'endsAt must be a Sunday (UTC)' }),
+  skillIds: z.array(z.uuid()).max(50),
+};
+
+const endsAfterStarts = (value: { startsAt: Date; endsAt: Date }) =>
+  value.endsAt > value.startsAt;
+
 export const createMissionSchema = z
-  .object({
-    name: z.string().min(1).max(200),
-    description: z.string().max(5000).optional(),
-    startsAt: z.coerce.date(),
-    endsAt: z.coerce.date(),
-    skillIds: z.array(z.uuid()).max(50).default([]),
-  })
-  .refine((value) => value.endsAt > value.startsAt, {
+  .object({ ...missionFields, skillIds: missionFields.skillIds.default([]) })
+  .refine(endsAfterStarts, {
+    message: 'endsAt must be after startsAt',
+    path: ['endsAt'],
+  });
+
+export const updateMissionSchema = z
+  .object(missionFields)
+  .refine(endsAfterStarts, {
     message: 'endsAt must be after startsAt',
     path: ['endsAt'],
   });
@@ -48,6 +69,39 @@ export const createMission: RequestHandler = async (req, res) => {
 
   const mission = await missionService.getById(auth, result.missionId);
   res.status(201).json({ mission });
+};
+
+/**
+ * PATCH /api/missions/:id
+ *
+ * Edits a mission in DRAFT or REJECTED. An approved mission is frozen apart
+ * from its status — editing it would invalidate the approval it was granted
+ * under.
+ *
+ * 200 → { mission: <detail> }
+ * 400   validation_error | mission_not_editable | weeks_outside_mission
+ * 403   forbidden
+ * 404   not_found | skill_not_found
+ */
+export const updateMission: RequestHandler = async (req, res) => {
+  const auth = req.auth!;
+  const { id } = validated(missionIdParamSchema, req, 'params');
+  const body = validated(updateMissionSchema, req);
+
+  const result = await missionService.update(auth, id, body);
+
+  if (!result.ok) {
+    const status =
+      result.reason === 'not_found' || result.reason === 'skill_not_found'
+        ? 404
+        : result.reason === 'forbidden'
+          ? 403
+          : 400;
+    res.status(status).json({ error: result.reason, ...result.detail });
+    return;
+  }
+
+  res.json({ mission: result.mission });
 };
 
 /**

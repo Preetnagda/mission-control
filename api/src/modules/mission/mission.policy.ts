@@ -36,11 +36,18 @@ export const isTerminal = (status: MissionStatus): boolean =>
 export type TransitionDenial =
   | 'invalid_transition'
   | 'forbidden'
-  | 'self_approval';
+  | 'self_approval'
+  | 'missing_mission_lead';
 
-interface MissionForPolicy {
+/**
+ * Exported because callers must gather `hasLead` themselves — this module stays
+ * pure and synchronous, so it cannot go and look.
+ */
+export interface MissionForPolicy {
   status: MissionStatus;
   createdBy: string;
+  /** Whether a live request exists for someone with the MISSION_LEAD role. */
+  hasLead: boolean;
 }
 
 /** Whether the caller may edit this mission at all. */
@@ -80,7 +87,11 @@ export const canTransition = (
 
   if (target === 'PENDING_APPROVAL') {
     if (!can(auth.role, 'mission:submit')) return 'forbidden';
-    return canEdit(auth, mission) ? null : 'forbidden';
+    if (!canEdit(auth, mission)) return 'forbidden';
+    // Nothing may go up for approval without someone to run it. Checked after
+    // authorization so a caller who may not submit is told that first, rather
+    // than being handed a fact about the mission's staffing.
+    return mission.hasLead ? null : 'missing_mission_lead';
   }
 
   return canEdit(auth, mission) ? null : 'forbidden';

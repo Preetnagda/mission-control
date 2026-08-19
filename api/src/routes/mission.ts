@@ -7,11 +7,20 @@ import {
 } from '../access/requirePermission';
 import { validate } from '../middleware/validate';
 import {
+  assignCrew,
+  assignCrewSchema,
+  crewAvailability,
+  missionCrewParamSchema,
+  removeCrew,
+} from '../modules/assignment/assignment.controller';
+import {
   createMission,
   createMissionSchema,
   getMission,
   listMissions,
   missionIdParamSchema,
+  updateMission,
+  updateMissionSchema,
   updateMissionStatus,
   updateStatusSchema,
 } from '../modules/mission/mission.controller';
@@ -41,6 +50,38 @@ missionRouter.get(
   canRead,
   validate(missionIdParamSchema, 'params'),
   getMission,
+);
+
+missionRouter.patch(
+  '/:id',
+  requirePermission('mission:create'),
+  validate(missionIdParamSchema, 'params'),
+  validate(updateMissionSchema),
+  updateMission,
+);
+
+// Crew. `canEdit` inside the service decides whether this caller may staff
+// this particular mission — Directors any, Mission Leads only their own.
+missionRouter.get(
+  '/:id/crew/availability',
+  requirePermission('assignment:create'),
+  validate(missionIdParamSchema, 'params'),
+  crewAvailability,
+);
+
+missionRouter.put(
+  '/:id/crew/:userId',
+  requirePermission('assignment:create'),
+  validate(missionCrewParamSchema, 'params'),
+  validate(assignCrewSchema),
+  assignCrew,
+);
+
+missionRouter.delete(
+  '/:id/crew/:userId',
+  requirePermission('assignment:delete'),
+  validate(missionCrewParamSchema, 'params'),
+  removeCrew,
 );
 
 // Status is deliberately its own endpoint: the lifecycle rules stay in one
