@@ -12,7 +12,9 @@ import { skillTable } from '../../db/schema/skill';
 import { userTable } from '../../db/schema/user';
 import {
   canTransition,
+  isTerminal,
   type MissionStatus,
+  transitionTargets,
   type TransitionDenial,
 } from './mission.policy';
 
@@ -145,12 +147,40 @@ export const list = (auth: AuthContext): Promise<MissionSummary[]> => {
     .orderBy(desc(missionTable.startsAt));
 };
 
+export interface MissionTransition {
+  /** The status this move leads to. */
+  to: MissionStatus;
+  /** Nothing follows this status, so the UI should confirm before sending it. */
+  terminal: boolean;
+}
+
+/**
+ * Every move this caller may make on this mission right now.
+ *
+ * The lifecycle table gives the candidates and `canTransition` filters them,
+ * so the answer cannot drift from what `updateStatus` will actually accept —
+ * the same predicate decides both.
+ *
+ * Note this takes the whole `AuthContext` and the mission, not just a role: a
+ * Mission Lead holds `mission:update:own`, and a Director may not approve what
+ * they authored, so who wrote the mission is part of the answer.
+ */
+export const availableTransitions = (
+  auth: AuthContext,
+  mission: { status: MissionStatus; createdBy: string },
+): MissionTransition[] =>
+  transitionTargets(mission.status)
+    .filter((to) => canTransition(auth, mission, to) === null)
+    .map((to) => ({ to, terminal: isTerminal(to) }));
+
 export interface MissionDetail extends MissionSummary {
   description: string | null;
   submittedAt: Date | null;
   approvedBy: string | null;
   approvedAt: Date | null;
   updatedAt: Date;
+  /** What the *calling* user may do next — see `availableTransitions`. */
+  transitions: MissionTransition[];
   requirements: { skillId: string; name: string }[];
   assignments: {
     userId: string;
@@ -229,7 +259,12 @@ export const getById = async (
     .where(eq(missionAssignmentTable.missionId, id))
     .orderBy(asc(userTable.name));
 
-  return { ...mission, requirements, assignments };
+  return {
+    ...mission,
+    transitions: availableTransitions(auth, mission),
+    requirements,
+    assignments,
+  };
 };
 
 export type StatusResult =

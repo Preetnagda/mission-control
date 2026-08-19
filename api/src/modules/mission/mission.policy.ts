@@ -24,6 +24,15 @@ const ALLOWED_TRANSITIONS: Record<MissionStatus, readonly MissionStatus[]> = {
   CANCELLED: [],
 };
 
+/** The moves the lifecycle itself allows from a status, before authorization. */
+export const transitionTargets = (
+  status: MissionStatus,
+): readonly MissionStatus[] => ALLOWED_TRANSITIONS[status];
+
+/** A status with nowhere left to go. */
+export const isTerminal = (status: MissionStatus): boolean =>
+  ALLOWED_TRANSITIONS[status].length === 0;
+
 export type TransitionDenial =
   | 'invalid_transition'
   | 'forbidden'
