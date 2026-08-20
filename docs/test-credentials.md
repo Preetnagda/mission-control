@@ -3,8 +3,6 @@
 Local development only. Everything below is created by `npm run db:seed` in `api/`.
 Never reuse this password anywhere real.
 
-`docs/` is gitignored, so this file is not committed.
-
 ## Password
 
 Every seeded account shares one password:
