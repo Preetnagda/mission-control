@@ -3,6 +3,10 @@ import LoginPage from './features/auth/LoginPage'
 import DashboardLayout, { DashboardIndexRedirect } from './features/dashboard/DashboardLayout'
 import OrgOnboardingPage from './features/onboarding/OrgOnboardingPage'
 import MissionDetailPage from './features/missions/MissionDetailPage'
+import AssignmentsPage from './features/assignments/AssignmentsPage'
+import CrewPage from './features/missions/CrewPage'
+import EditMissionPage from './features/missions/EditMissionPage'
+import FindCrewPage from './features/missions/FindCrewPage'
 import MissionsPage from './features/missions/MissionsPage'
 import NewMissionPage from './features/missions/NewMissionPage'
 import ProfilePage from './features/profile/ProfilePage'
@@ -28,6 +32,10 @@ export default function App() {
         {/* Declared before the dynamic segment so "new" is never read as an id. */}
         <Route path="missions/new" element={<NewMissionPage />} />
         <Route path="missions/:missionId" element={<MissionDetailPage />} />
+        <Route path="missions/:missionId/edit" element={<EditMissionPage />} />
+        <Route path="missions/:missionId/crew" element={<CrewPage />} />
+        <Route path="missions/:missionId/find-crew" element={<FindCrewPage />} />
+        <Route path="assignments" element={<AssignmentsPage />} />
         <Route path="skills" element={<SkillsPage />} />
         <Route path="profile" element={<ProfilePage />} />
         {/* Own skills moved onto the profile page. */}

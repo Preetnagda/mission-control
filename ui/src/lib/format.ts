@@ -145,6 +145,23 @@ export function assignmentStatusColor(status: AssignmentStatus): string {
   return ASSIGNMENT_STATUS_COLORS[status] ?? 'var(--color-text)'
 }
 
+/**
+ * "Mon 1 Oct 2026". Mission dates are UTC week boundaries, so they are
+ * formatted in UTC — a viewer west of Greenwich would otherwise see a Monday
+ * 00:00 UTC start rendered as the Sunday before.
+ */
+export function utcDateLabel(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
 /** "1 Oct 2026, 09:00" — missions are scheduled, so the time matters. */
 export function dateTimeLabel(iso: string): string {
   const date = new Date(iso)

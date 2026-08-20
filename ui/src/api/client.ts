@@ -22,6 +22,21 @@ interface ErrorBody {
   organizationId?: string
   /** Present on 403 forbidden — the permission the caller was missing. */
   permission?: string
+  /** Present on weeks_unavailable — the bookings standing in the way. */
+  conflicts?: WeekConflict[]
+  /** Present on weeks_outside_mission — bookings new dates would strand. */
+  stranded?: StrandedBooking[]
+}
+
+export interface WeekConflict {
+  week: string
+  missionId: string
+  missionName: string
+}
+
+export interface StrandedBooking {
+  name: string
+  week: string
 }
 
 export class ApiError extends Error {
@@ -30,6 +45,8 @@ export class ApiError extends Error {
   readonly issues?: Record<string, string[]>
   readonly organizationId?: string
   readonly permission?: string
+  readonly conflicts?: WeekConflict[]
+  readonly stranded?: StrandedBooking[]
 
   constructor(code: string, status: number, body?: ErrorBody) {
     super(code)
@@ -39,6 +56,8 @@ export class ApiError extends Error {
     this.issues = body?.issues
     this.organizationId = body?.organizationId
     this.permission = body?.permission
+    this.conflicts = body?.conflicts
+    this.stranded = body?.stranded
   }
 }
 
@@ -282,8 +301,11 @@ export interface MissionRequirement {
 export interface MissionAssignment {
   userId: string
   name: string
+  role: Role
   status: AssignmentStatus
   requirementId: string | null
+  /** Mondays, `YYYY-MM-DD`. Empty once the request is declined or withdrawn. */
+  weeks: string[]
 }
 
 export interface MissionTransition {
@@ -335,8 +357,8 @@ export interface CreateMissionInput {
 
 /**
  * Needs `mission:create` (Directors and Mission Leads). Always lands as DRAFT —
- * status cannot be set here, and nothing about the mission except its status
- * can be changed afterwards.
+ * status cannot be set here. The mission stays editable through `updateMission`
+ * while it is DRAFT or REJECTED, and freezes once approved.
  */
 export function createMission(
   token: string,
@@ -374,6 +396,207 @@ export function updateMissionStatus(
   status: MissionStatus,
 ): Promise<{ mission: MissionDetail }> {
   return request<{ mission: MissionDetail }>(`/missions/${missionId}/status`, {
+    method: 'PATCH',
+    headers: authJsonHeaders(token),
+    body: JSON.stringify({ status }),
+  })
+}
+
+/** Same body as create, but `skillIds` is required rather than optional. */
+export type UpdateMissionInput = CreateMissionInput & { skillIds: string[] }
+
+/**
+ * Edits name, description, dates and requirements. Only DRAFT and REJECTED
+ * missions are editable — an approved one is frozen apart from its status,
+ * since editing would invalidate the approval it was granted under.
+ *
+ * `weeks_outside_mission` carries `stranded`: moving the dates never truncates
+ * somebody's booking silently, the edit is refused instead.
+ */
+export function updateMission(
+  token: string,
+  missionId: string,
+  input: UpdateMissionInput,
+): Promise<{ mission: MissionDetail }> {
+  return request<{ mission: MissionDetail }>(`/missions/${missionId}`, {
+    method: 'PATCH',
+    headers: authJsonHeaders(token),
+    body: JSON.stringify(input),
+  })
+}
+
+/* ── Crew staffing ────────────────────────────────────────────────────────
+   Weeks are Mondays as `YYYY-MM-DD`, not instants — see src/lib/weeks.ts. */
+
+export interface CrewCandidate {
+  userId: string
+  name: string
+  role: Role
+  /** Mission weeks this person cannot take. Always empty for Mission Leads. */
+  busyWeeks: string[]
+}
+
+export interface CrewAvailability {
+  /** The mission's own week list. */
+  weeks: string[]
+  candidates: CrewCandidate[]
+}
+
+/**
+ * Everyone in the organization with the weeks they cannot take, so a picker can
+ * grey options out rather than failing on save. Weeks the person already holds
+ * *on this mission* are not counted as busy.
+ */
+export function getCrewAvailability(
+  token: string,
+  missionId: string,
+): Promise<CrewAvailability> {
+  return request<CrewAvailability>(`/missions/${missionId}/crew/availability`, {
+    headers: authHeaders(token),
+  })
+}
+
+export interface AssignCrewInput {
+  /** 1–104 Mondays. Required: there is no "whole mission" default. */
+  weeks: string[]
+  requirementId?: string | null
+}
+
+/**
+ * Books someone onto a set of weeks, **replacing** whatever they held before —
+ * growing and shrinking are the same call, and repeating it changes nothing.
+ *
+ * Two behaviours to warn about: changing an ACCEPTED person's weeks resets them
+ * to PROPOSED (consent was for the old weeks), and assigning yourself is
+ * ACCEPTED immediately. A clash is all-or-nothing and returns `conflicts`.
+ */
+export function assignCrew(
+  token: string,
+  missionId: string,
+  userId: string,
+  input: AssignCrewInput,
+): Promise<{ weeks: string[] }> {
+  return request<{ weeks: string[] }>(`/missions/${missionId}/crew/${userId}`, {
+    method: 'PUT',
+    headers: authJsonHeaders(token),
+    body: JSON.stringify(input),
+  })
+}
+
+/**
+ * Frees the person's weeks; the request survives as WITHDRAWN history.
+ * `last_mission_lead` guards the only lead, without whom the mission could
+ * never be submitted.
+ */
+export function removeCrew(token: string, missionId: string, userId: string): Promise<void> {
+  return requestNoContent(`/missions/${missionId}/crew/${userId}`, {
+    method: 'DELETE',
+    headers: authHeaders(token),
+  })
+}
+
+/* ── Matcher ─────────────────────────────────────────────────────────────── */
+
+export interface MatchCoveredBy {
+  userId: string
+  name: string
+  competency: CompetencyLevel
+  approved: boolean
+  status: AssignmentStatus
+}
+
+export interface MatchCoverage {
+  requirementId: string
+  skillId: string
+  name: string
+  /** Empty means nobody on the mission covers this skill yet. */
+  coveredBy: MatchCoveredBy[]
+}
+
+/** One skill's contribution to a candidate's score, with the parts exposed. */
+export interface MatchedSkill {
+  skillId: string
+  name: string
+  competency: CompetencyLevel
+  approved: boolean
+  /** How many people on the mission already cover this skill. */
+  alreadyCovering: number
+  /** `1 / (1 + alreadyCovering)` — the second person on a skill is worth half. */
+  weight: number
+  /** competency × approved × weight. */
+  contribution: number
+}
+
+export interface MatchCandidate {
+  userId: string
+  name: string
+  role: Role
+  score: number
+  /** Required skills this person would be the first to cover. Sorts first. */
+  newSkillsCovered: number
+  /** Multiplies the total; maxes at 1 once free for half the mission. */
+  availabilityFactor: number
+  availableWeeks: string[]
+  busyWeeks: string[]
+  matched: MatchedSkill[]
+  missing: { skillId: string; name: string }[]
+}
+
+export type ExclusionReason = 'already_assigned' | 'no_required_skills' | 'fully_booked'
+
+export interface MatchExclusion {
+  userId: string
+  name: string
+  reason: ExclusionReason
+}
+
+export interface MissionMatch {
+  weeks: string[]
+  coverage: MatchCoverage[]
+  /** Already ranked: gap-closers first, then score, then name. Do not re-sort. */
+  candidates: MatchCandidate[]
+  excluded: MatchExclusion[]
+}
+
+/**
+ * Ranks crew against the skills this mission still needs. Read-only — it
+ * proposes nobody. Needs `match:run`, and a Lead may only match missions they
+ * authored. Re-run after assigning: the ranking moves as the mission fills.
+ */
+export function getMissionMatch(token: string, missionId: string): Promise<MissionMatch> {
+  return request<MissionMatch>(`/missions/${missionId}/match`, { headers: authHeaders(token) })
+}
+
+/* ── The caller's own assignments ─────────────────────────────────────────── */
+
+export interface OwnAssignment {
+  requestId: string
+  missionId: string
+  missionName: string
+  missionStatus: MissionStatus
+  status: AssignmentStatus
+  /** Empty for DECLINED and WITHDRAWN. */
+  weeks: string[]
+}
+
+/** Everything the caller has been asked to do, answered or not. Auth only. */
+export function listOwnAssignments(token: string): Promise<{ assignments: OwnAssignment[] }> {
+  return request<{ assignments: OwnAssignment[] }>('/users/me/assignments', {
+    headers: authHeaders(token),
+  })
+}
+
+/**
+ * The crew member's own accept or decline — their only agency over their
+ * schedule. Needs `assignment:respond:own`. A decision is final: answering
+ * twice gives `already_answered`. Declining releases the weeks immediately.
+ */
+export function respondToAssignment(
+  token: string,
+  requestId: string,
+  status: 'ACCEPTED' | 'DECLINED',
+): Promise<void> {
+  return requestNoContent(`/users/me/assignments/${requestId}`, {
     method: 'PATCH',
     headers: authJsonHeaders(token),
     body: JSON.stringify({ status }),

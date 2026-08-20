@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink, Navigate, Outlet, useParams } from 'react-router-dom'
 import { MISSION_READ_PERMISSIONS } from '../../api/client'
 import { hasAnyPermission, hasPermission, loadSession } from '../../auth/session'
-import { MissionsIcon, ProfileIcon, SkillsIcon, UsersIcon } from './icons'
+import { AssignmentsIcon, MissionsIcon, ProfileIcon, SkillsIcon, UsersIcon } from './icons'
 import SidebarUser from './SidebarUser'
 import './dashboard.css'
 
@@ -26,6 +26,14 @@ const NAV_SECTIONS: NavSection[] = [
   {
     items: [
       { to: 'profile', label: 'Profile', icon: <ProfileIcon />, permissions: ['crew:read:own'] },
+      {
+        to: 'assignments',
+        label: 'My assignments',
+        icon: <AssignmentsIcon />,
+        // GET /users/me/assignments needs auth only; answering needs
+        // assignment:respond:own, which the page gates separately.
+        permissions: ['crew:read:own'],
+      },
     ],
   },
   {

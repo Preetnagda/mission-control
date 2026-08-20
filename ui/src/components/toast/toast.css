@@ -1,0 +1,75 @@
+/* Transient confirmations. Errors that belong to a field or a row stay inline
+   where the user is looking; toasts are for actions whose result would
+   otherwise be invisible. */
+
+.toast-stack {
+  position: fixed;
+  bottom: var(--space-4);
+  right: var(--space-4);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: min(360px, calc(100vw - var(--space-6)));
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-left: 3px solid var(--color-neutral-500);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.4;
+  animation: toast-in 0.18s ease-out;
+}
+.toast-success {
+  border-left-color: var(--color-accent-700);
+}
+.toast-error {
+  border-left-color: #a33;
+}
+.toast-info {
+  border-left-color: var(--color-neutral-500);
+}
+
+.toast-message {
+  flex: 1;
+}
+.toast-close {
+  flex: none;
+  padding: 0 2px;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.2;
+  color: inherit;
+  opacity: 0.5;
+  cursor: pointer;
+}
+.toast-close:hover {
+  opacity: 1;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

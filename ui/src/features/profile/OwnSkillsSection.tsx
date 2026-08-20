@@ -11,6 +11,7 @@ import {
 } from '../../api/client'
 import { hasPermission, loadSession } from '../../auth/session'
 import { useHandleUnauthorized } from '../../auth/useHandleUnauthorized'
+import { useToast } from '../../components/toast/toastContext'
 import { COMPETENCY_LEVELS, competencyLabel, dateLabel } from '../../lib/format'
 
 type LoadStatus = 'loading' | 'ready' | 'forbidden' | 'error'
@@ -24,6 +25,7 @@ export default function OwnSkillsSection() {
   const canRead = hasPermission(session, 'crew:read:own')
   const canUpdate = hasPermission(session, 'crew:update:own')
   const handleUnauthorized = useHandleUnauthorized()
+  const { showToast } = useToast()
 
   const [taxonomy, setTaxonomy] = useState<Skill[]>([])
   const [own, setOwn] = useState<UserSkill[]>([])
@@ -81,6 +83,7 @@ export default function OwnSkillsSection() {
       applyUpserted(skill)
       setAddSkillId('')
       setAddCompetency('BEGINNER')
+      showToast(`Added ${skill.name} at ${competencyLabel(skill.competency).toLowerCase()}`)
     } catch (error) {
       if (handleUnauthorized(error)) return
       setAddError(describeUpsertError(error))
@@ -95,6 +98,13 @@ export default function OwnSkillsSection() {
     try {
       const { skill } = await upsertOwnSkill(token, entry.skillId, competency)
       applyUpserted(skill)
+      // Re-declaring clears an approval, which is easy to miss otherwise.
+      showToast(
+        entry.approvedBy
+          ? `${skill.name} set to ${competencyLabel(skill.competency).toLowerCase()} — its approval was cleared`
+          : `${skill.name} set to ${competencyLabel(skill.competency).toLowerCase()}`,
+        entry.approvedBy ? 'info' : 'success',
+      )
     } catch (error) {
       if (handleUnauthorized(error)) return
       setRowError({ skillId: entry.skillId, message: describeUpsertError(error) })
@@ -109,6 +119,7 @@ export default function OwnSkillsSection() {
     try {
       await deleteOwnSkill(token, entry.skillId)
       setOwn((current) => current.filter((item) => item.skillId !== entry.skillId))
+      showToast(`Removed ${entry.name} from your skills`, 'info')
     } catch (error) {
       if (handleUnauthorized(error)) return
       setRowError({

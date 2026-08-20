@@ -4,12 +4,14 @@ import {
   ApiError,
   getMission,
   MISSION_READ_PERMISSIONS,
+  type MissionAssignment,
   type MissionDetail,
   type MissionStatus,
   updateMissionStatus,
 } from '../../api/client'
 import { hasAnyPermission, hasPermission, loadSession } from '../../auth/session'
 import { useHandleUnauthorized } from '../../auth/useHandleUnauthorized'
+import { useToast } from '../../components/toast/toastContext'
 import {
   assignmentStatusColor,
   assignmentStatusLabel,
@@ -17,18 +19,21 @@ import {
   missionStatusColor,
   missionStatusLabel,
   missionTransitionLabel,
+  roleLabel,
 } from '../../lib/format'
+import { weekRangeLabel } from '../../lib/weeks'
 import './missions.css'
 
 type LoadStatus = 'loading' | 'ready' | 'not_found' | 'forbidden' | 'error'
 
 export default function MissionDetailPage() {
-  const { missionId } = useParams()
+  const { organizationId, missionId } = useParams()
   const session = loadSession()
   const token = session?.token ?? ''
   const canRead = hasAnyPermission(session, MISSION_READ_PERMISSIONS)
   const seesEveryMission = hasPermission(session, 'mission:read:any')
   const handleUnauthorized = useHandleUnauthorized()
+  const { showToast } = useToast()
 
   const [mission, setMission] = useState<MissionDetail | null>(null)
   const [status, setStatus] = useState<LoadStatus>('loading')
@@ -82,6 +87,9 @@ export default function MissionDetailPage() {
       const result = await updateMissionStatus(token, missionId, to)
       setMission(result.mission)
       setConfirming(null)
+      showToast(
+        `${result.mission.name} is now ${missionStatusLabel(result.mission.status).toLowerCase()}`,
+      )
     } catch (error) {
       if (handleUnauthorized(error)) return
       setConfirming(null)
@@ -124,6 +132,18 @@ export default function MissionDetailPage() {
     )
   }
 
+  const missionHref = `/o/${organizationId}/missions/${mission.id}`
+  const canEdit =
+    hasPermission(session, 'mission:create') && ['DRAFT', 'REJECTED'].includes(mission.status)
+  const canStaff = hasPermission(session, 'assignment:create')
+  const canMatch = hasPermission(session, 'match:run')
+  const leads = mission.assignments.filter((entry) => entry.role === 'MISSION_LEAD')
+  const crew = mission.assignments.filter((entry) => entry.role !== 'MISSION_LEAD')
+  const needsLead =
+    mission.status === 'DRAFT' &&
+    hasPermission(session, 'mission:submit') &&
+    !mission.transitions.some((transition) => transition.to === 'PENDING_APPROVAL')
+
   return (
     <>
       {backLink}
@@ -141,6 +161,32 @@ export default function MissionDetailPage() {
           {missionStatusLabel(mission.status)}
         </span>
       </div>
+
+      <div className="action-row" style={{ marginBottom: 'var(--space-4)' }}>
+        {canEdit && (
+          <Link to={`${missionHref}/edit`} className="btn btn-secondary">
+            Edit
+          </Link>
+        )}
+        {canStaff && (
+          <Link to={`${missionHref}/crew`} className="btn btn-secondary">
+            Manage crew
+          </Link>
+        )}
+        {canMatch && (
+          <Link to={`${missionHref}/find-crew`} className="btn btn-secondary">
+            Find crew
+          </Link>
+        )}
+      </div>
+
+      {/* Assignments carry no role, so the lead gate cannot be confirmed from
+          here — this is offered as the likely reason, not a diagnosis. */}
+      {needsLead && (
+        <p className="warn-note" style={{ marginBottom: 'var(--space-4)' }}>
+          A mission needs a Mission Lead on its crew before it can be submitted for approval.
+        </p>
+      )}
 
       {/* No transitions means no moves are open to this user from this status —
           a crew member anywhere, or anyone on a COMPLETED or CANCELLED mission —
@@ -240,36 +286,77 @@ export default function MissionDetailPage() {
         )}
       </div>
 
+      {/* Leads get their own table because they gate the lifecycle: without one
+          the mission can never be submitted for approval. */}
+      <div className="settings-group">
+        <h2 className="section-title">Mission leads</h2>
+        {leads.length === 0 ? (
+          <p className="page-note">
+            No Mission Lead yet — one is needed before this mission can be submitted for approval.
+            {canStaff && (
+              <>
+                {' '}
+                <Link to={`${missionHref}/crew`}>Assign a lead</Link>.
+              </>
+            )}
+          </p>
+        ) : (
+          <CrewTable assignments={leads} />
+        )}
+      </div>
+
       <div className="settings-group">
         <h2 className="section-title">Crew</h2>
-        {mission.assignments.length === 0 ? (
-          <p className="page-note">Nobody is assigned yet.</p>
+        {crew.length === 0 ? (
+          <p className="page-note">
+            Nobody else is assigned yet.
+            {canStaff && (
+              <>
+                {' '}
+                <Link to={`${missionHref}/crew`}>Assign crew</Link> to get started.
+              </>
+            )}
+          </p>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {mission.assignments.map((assignment) => (
-                <tr key={assignment.userId}>
-                  <td>{assignment.name}</td>
-                  <td>
-                    <span
-                      className="status-dot"
-                      style={{ background: assignmentStatusColor(assignment.status) }}
-                    />
-                    {assignmentStatusLabel(assignment.status)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <CrewTable assignments={crew} />
         )}
       </div>
     </>
+  )
+}
+
+function CrewTable({ assignments }: { assignments: MissionAssignment[] }) {
+  return (
+    <table className="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Role</th>
+          <th>Weeks</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {assignments.map((assignment) => (
+          <tr key={assignment.userId}>
+            <td>{assignment.name}</td>
+            <td>{roleLabel(assignment.role)}</td>
+            {/* Declined and withdrawn requests hold no weeks — their booking
+                was released back to whoever needs it. */}
+            <td style={{ opacity: 0.7 }}>
+              {assignment.weeks.length === 0 ? '—' : weekRangeLabel(assignment.weeks)}
+            </td>
+            <td>
+              <span
+                className="status-dot"
+                style={{ background: assignmentStatusColor(assignment.status) }}
+              />
+              {assignmentStatusLabel(assignment.status)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
@@ -292,6 +379,8 @@ function describeTransitionError(error: unknown): string {
     // fixed by looking again, not by retrying.
     case 'invalid_transition':
       return 'This mission has changed since the page loaded. Refresh to see where it is now.'
+    case 'missing_mission_lead':
+      return 'This mission needs a Mission Lead on its crew before it can be submitted.'
     case 'self_approval':
       return 'You cannot approve or reject a mission you created. Another Director has to sign it off.'
     case 'forbidden':

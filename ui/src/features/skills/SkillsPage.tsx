@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, createSkill, deleteSkill, listSkills, type Skill } from '../../api/client'
 import { hasPermission, loadSession } from '../../auth/session'
 import { useHandleUnauthorized } from '../../auth/useHandleUnauthorized'
+import { useToast } from '../../components/toast/toastContext'
 import { dateLabel } from '../../lib/format'
 
 type LoadStatus = 'loading' | 'ready' | 'forbidden' | 'error'
@@ -15,6 +16,7 @@ export default function SkillsPage() {
   const canCreate = hasPermission(session, 'skill:create')
   const canDelete = hasPermission(session, 'skill:delete')
   const handleUnauthorized = useHandleUnauthorized()
+  const { showToast } = useToast()
 
   const [skills, setSkills] = useState<Skill[]>([])
   const [status, setStatus] = useState<LoadStatus>('loading')
@@ -56,6 +58,7 @@ export default function SkillsPage() {
       const { skill } = await createSkill(token, name.trim())
       setSkills((current) => [...current, skill].sort(byName))
       setName('')
+      showToast(`Added “${skill.name}”`)
     } catch (error) {
       if (handleUnauthorized(error)) return
       setCreateError(describeCreateError(error))
@@ -70,6 +73,7 @@ export default function SkillsPage() {
       await deleteSkill(token, skill.id)
       setSkills((current) => current.filter((item) => item.id !== skill.id))
       setConfirmingId(null)
+      showToast(`Removed “${skill.name}”`, 'info')
     } catch (error) {
       if (handleUnauthorized(error)) return
       setConfirmingId(null)
