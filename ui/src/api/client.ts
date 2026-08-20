@@ -175,29 +175,9 @@ export function listUsers(token: string): Promise<{ users: OrganizationUser[] }>
   return request<{ users: OrganizationUser[] }>('/users', { headers: authHeaders(token) })
 }
 
-export interface InviteUserInput {
-  name: string
-  email: string
-  role: Role
-}
-
-export interface InvitationCreated {
-  user: { id: string; name: string; email: string; role: Role }
-  /** The link is returned once and cannot be retrieved again. */
-  invite: { url: string; expiresAt: string }
-}
-
-/** Creates an INVITED user plus a single-use link. Needs `member:invite`. */
-export function createInvitation(
-  token: string,
-  input: InviteUserInput,
-): Promise<InvitationCreated> {
-  return request<InvitationCreated>('/invitations', {
-    method: 'POST',
-    headers: authJsonHeaders(token),
-    body: JSON.stringify(input),
-  })
-}
+/* The /invitations endpoints are deliberately absent: creating an invite is
+   pointless until the UI can also accept one, and the link the API returns
+   points at an /invite route that does not exist yet. */
 
 /* ── Skills ──────────────────────────────────────────────────────────────
    The organization's own taxonomy. Directors maintain it; everyone reads it.

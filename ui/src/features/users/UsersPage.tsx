@@ -1,10 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError, listUsers, type OrganizationUser } from '../../api/client'
 import { hasPermission, loadSession } from '../../auth/session'
 import { useHandleUnauthorized } from '../../auth/useHandleUnauthorized'
 import { joinedLabel, roleLabel, statusColor, statusLabel } from '../../lib/format'
-import InviteUserDialog from './InviteUserDialog'
-import './users.css'
 
 type LoadStatus = 'loading' | 'ready' | 'forbidden' | 'error'
 
@@ -12,15 +10,11 @@ export default function UsersPage() {
   const session = loadSession()
   const token = session?.token ?? ''
   const canRead = hasPermission(session, 'member:read')
-  const canInvite = hasPermission(session, 'member:invite')
   const handleUnauthorized = useHandleUnauthorized()
 
   const [users, setUsers] = useState<OrganizationUser[]>([])
   const [status, setStatus] = useState<LoadStatus>('loading')
   const [search, setSearch] = useState('')
-  const [inviteOpen, setInviteOpen] = useState(false)
-  // Bumped after an invitation is created, to pull in the new INVITED user.
-  const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
     if (!canRead) return
@@ -41,7 +35,7 @@ export default function UsersPage() {
     return () => {
       cancelled = true
     }
-  }, [token, canRead, reloadToken, handleUnauthorized])
+  }, [token, canRead, handleUnauthorized])
 
   if (!canRead) {
     return (
@@ -64,15 +58,7 @@ export default function UsersPage() {
 
   return (
     <>
-      <PageHead
-        action={
-          canInvite ? (
-            <button type="button" className="btn btn-primary" onClick={() => setInviteOpen(true)}>
-              Invite user
-            </button>
-          ) : undefined
-        }
-      />
+      <PageHead />
 
       <div className="filter-row">
         <input
@@ -131,27 +117,17 @@ export default function UsersPage() {
           </table>
         ))}
 
-      {inviteOpen && (
-        <InviteUserDialog
-          token={token}
-          onClose={(invited) => {
-            setInviteOpen(false)
-            if (invited) setReloadToken((value) => value + 1)
-          }}
-        />
-      )}
     </>
   )
 }
 
-function PageHead({ action }: { action?: ReactNode }) {
+function PageHead() {
   return (
     <div className="page-head">
       <div>
         <div className="kicker">Team</div>
         <h1 style={{ margin: 0 }}>Users</h1>
       </div>
-      {action}
     </div>
   )
 }

@@ -1,7 +1,0 @@
-/* The invite link is returned once and cannot be fetched again, so the
-   warning needs to read as a warning rather than fine print. */
-.invite-warning {
-  margin: var(--space-3) 0 0;
-  font-size: 12px;
-  color: #a3873a;
-}
