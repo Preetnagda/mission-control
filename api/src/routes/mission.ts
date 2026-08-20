@@ -13,6 +13,7 @@ import {
   missionCrewParamSchema,
   removeCrew,
 } from '../modules/assignment/assignment.controller';
+import { suggestCrew } from '../modules/match/match.controller';
 import {
   createMission,
   createMissionSchema,
@@ -82,6 +83,15 @@ missionRouter.delete(
   requirePermission('assignment:delete'),
   validate(missionCrewParamSchema, 'params'),
   removeCrew,
+);
+
+// Ranked suggestions for staffing this mission. Read-only — it proposes
+// nobody; the lead acts on it through the crew routes above.
+missionRouter.get(
+  '/:id/match',
+  requirePermission('match:run'),
+  validate(missionIdParamSchema, 'params'),
+  suggestCrew,
 );
 
 // Status is deliberately its own endpoint: the lifecycle rules stay in one
