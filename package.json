@@ -1,0 +1,31 @@
+{
+  "name": "mission-control",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "api",
+    "ui"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,ui -c cyan,magenta \"npm:dev:api\" \"npm:dev:ui\"",
+    "dev:api": "npm run dev -w mission-control-api",
+    "dev:ui": "npm run dev -w mission-control-ui",
+    "build": "npm run build -w mission-control-ui",
+    "lint": "npm run lint -w mission-control-ui",
+    "db:generate": "npm run db:generate -w mission-control-api",
+    "db:migrate": "npm run db:migrate -w mission-control-api",
+    "db:push": "npm run db:push -w mission-control-api",
+    "db:studio": "npm run db:studio -w mission-control-api",
+    "db:seed": "npm run db:seed -w mission-control-api",
+    "db:reset": "npm run db:reset -w mission-control-api",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
