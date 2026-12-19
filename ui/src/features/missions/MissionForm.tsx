@@ -1,5 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { DayPicker } from 'react-day-picker'
+import 'react-day-picker/style.css'
 import { listSkills, type Skill } from '../../api/client'
 import { loadSession } from '../../auth/session'
 import { useHandleUnauthorized } from '../../auth/useHandleUnauthorized'
@@ -36,6 +38,23 @@ function mondayOf(date: Date): Date {
 function toDateInputValue(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
+
+/* The picker works in local-midnight Dates. Converting through the calendar
+   parts keeps the day that was clicked; toISOString on a local midnight would
+   land on the day before for anyone east of Greenwich. */
+
+/** Local-midnight Date from the picker → UTC midnight on the same calendar day. */
+function pickerDateToUtc(local: Date): Date {
+  return new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()))
+}
+
+/** UTC midnight → local-midnight Date the picker can highlight. */
+function utcToPickerDate(utc: Date): Date {
+  return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate())
+}
+
+/** Every weekday but Monday, as a DayPicker matcher. */
+const NOT_MONDAY = { dayOfWeek: [0, 2, 3, 4, 5, 6] }
 
 function resolveTimeline(
   startDate: string,
@@ -94,6 +113,25 @@ export default function MissionForm({
 
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const pickerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!pickerOpen) return
+    function onPointerDown(event: PointerEvent) {
+      if (!pickerRef.current?.contains(event.target as Node)) setPickerOpen(false)
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setPickerOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [pickerOpen])
 
   useEffect(() => {
     let cancelled = false
@@ -189,23 +227,46 @@ export default function MissionForm({
       <div className="timeline-grid">
         <div className="field">
           <label htmlFor="mission-start">Start date (a Monday)</label>
-          <input
-            className="input"
-            id="mission-start"
-            type="date"
-            value={startDate}
-            onChange={(event) => {
-              setStartDate(event.target.value)
-              setFormError(null)
-            }}
-            aria-invalid={suggestedMonday ? true : undefined}
-            aria-describedby="mission-start-hint"
-          />
-          {/* A date input cannot restrict the weekday, so the rule is stated up
-              front and a wrong pick offers the fix rather than just refusing. */}
+          <div className="date-picker" ref={pickerRef}>
+            <button
+              type="button"
+              className="input date-picker-trigger"
+              id="mission-start"
+              aria-haspopup="dialog"
+              aria-expanded={pickerOpen}
+              aria-invalid={suggestedMonday ? true : undefined}
+              aria-describedby="mission-start-hint"
+              onClick={() => setPickerOpen((open) => !open)}
+            >
+              {picked ? (
+                utcDateLabel(picked.toISOString())
+              ) : (
+                <span className="date-picker-placeholder">Pick a Monday</span>
+              )}
+            </button>
+            {pickerOpen && (
+              <div className="date-picker-popover" role="dialog" aria-label="Choose a start date">
+                <DayPicker
+                  mode="single"
+                  weekStartsOn={1}
+                  disabled={NOT_MONDAY}
+                  selected={picked ? utcToPickerDate(picked) : undefined}
+                  defaultMonth={picked ? utcToPickerDate(picked) : undefined}
+                  onSelect={(day) => {
+                    if (!day) return
+                    setStartDate(toDateInputValue(pickerDateToUtc(day)))
+                    setFormError(null)
+                    setPickerOpen(false)
+                  }}
+                  autoFocus
+                />
+              </div>
+            )}
+          </div>
           <div className="field-hint" id="mission-start-hint">
             Missions run in whole weeks, Monday to Sunday.
           </div>
+          {/* Only reachable when editing a mission saved with a non-Monday start. */}
           {suggestedMonday && (
             <div className="field-error">
               That is not a Monday.{' '}
