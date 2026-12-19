@@ -56,6 +56,12 @@ export interface MatchResult {
   weeks?: string[];
   coverage?: SkillCoverage[];
   candidates?: ScoredCandidate[];
+  /**
+   * Mission Leads, ranked the same way. Filled only while the mission has no
+   * live lead — it cannot be submitted without one — and those leads then
+   * appear here alone, never in `candidates` or `excluded`.
+   */
+  leads?: ScoredCandidate[];
   excluded?: Excluded[];
 }
 
@@ -115,6 +121,25 @@ export const suggestCrew = async (
 
   const assigned = new Map(live.map((row) => [row.userId, row]));
 
+  // Leads are suggested apart from the crew while the mission lacks one.
+  const needsLead = !roster.some(
+    (member) => assigned.has(member.userId) && member.role === 'MISSION_LEAD',
+  );
+  const isLeadPick = (member: (typeof roster)[number]): boolean =>
+    needsLead && member.role === 'MISSION_LEAD' && !assigned.has(member.userId);
+  // A lead is needed whatever they hold, and never consumes a week.
+  const asLead = (
+    member: (typeof roster)[number],
+    claims: SkillClaim[],
+  ): ScoringCandidate => ({
+    userId: member.userId,
+    name: member.name,
+    role: member.role,
+    claims,
+    availableWeeks: weeks,
+    busyWeeks: [],
+  });
+
   // A mission with no requirements has nothing to match on. Everyone is
   // excluded for the same reason rather than ranked at a uniform zero.
   if (requirements.length === 0) {
@@ -123,7 +148,13 @@ export const suggestCrew = async (
       weeks,
       coverage: [],
       candidates: [],
-      excluded: roster.map((member) => ({
+      leads: rankCandidates(
+        roster.filter(isLeadPick).map((member) => asLead(member, [])),
+        [],
+        new Map(),
+        weeks.length,
+      ),
+      excluded: roster.filter((member) => !isLeadPick(member)).map((member) => ({
         userId: member.userId,
         name: member.name,
         reason: assigned.has(member.userId)
@@ -196,6 +227,7 @@ export const suggestCrew = async (
   const busyWeeks = new Set(weeks);
   const excluded: Excluded[] = [];
   const scoring: ScoringCandidate[] = [];
+  const leadPool: ScoringCandidate[] = [];
 
   for (const member of roster) {
     if (assigned.has(member.userId)) {
@@ -210,6 +242,11 @@ export const suggestCrew = async (
     const claims = (claimsByUser.get(member.userId) ?? []).filter((claim) =>
       coverageCounts.has(claim.skillId),
     );
+
+    if (isLeadPick(member)) {
+      leadPool.push(asLead(member, claims));
+      continue;
+    }
 
     // Checked before availability: someone who could not help this mission
     // anyway is noise, whereas "has the skills but is booked" is worth seeing.
@@ -249,6 +286,7 @@ export const suggestCrew = async (
     weeks,
     coverage,
     candidates: rankCandidates(scoring, requirements, coverageCounts, weeks.length),
+    leads: rankCandidates(leadPool, requirements, coverageCounts, weeks.length),
     excluded: excluded.sort((a, b) => a.name.localeCompare(b.name)),
   };
 };

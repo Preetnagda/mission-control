@@ -8,6 +8,7 @@ import {
   getMissionMatch,
   type CrewAvailability,
   type CrewCandidate,
+  type MatchCandidate,
   type MissionDetail,
   type MissionMatch,
 } from '../../api/client'
@@ -159,7 +160,9 @@ export default function FindCrewPage() {
   const gaps = match.coverage.filter((item) => item.coveredBy.length === 0)
 
   // Everyone the sections above do not already account for.
-  const suggestedIds = new Set(match.candidates.map((candidate) => candidate.userId))
+  const suggestedIds = new Set(
+    [...match.candidates, ...match.leads].map((candidate) => candidate.userId),
+  )
   const onMission = new Set(
     mission.assignments
       .filter((entry) => LIVE_STATUSES.includes(entry.status))
@@ -173,6 +176,89 @@ export default function FindCrewPage() {
   const visibleOthers = query
     ? others.filter((person) => person.name.toLowerCase().includes(query))
     : others
+
+  const renderCard = (candidate: MatchCandidate) => (
+    <div key={candidate.userId} className="match-card">
+      <div className="match-card-head">
+        <span className="match-name">{candidate.name}</span>
+        <span style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+          {candidate.newSkillsCovered > 0 && (
+            <span className="gap-badge">
+              Closes {candidate.newSkillsCovered}{' '}
+              {candidate.newSkillsCovered === 1 ? 'gap' : 'gaps'}
+            </span>
+          )}
+          <span className="match-score">Score {num(candidate.score)}</span>
+        </span>
+      </div>
+
+      <div className="match-metrics">
+        <span>{roleLabel(candidate.role)}</span>
+        <span>
+          Free <span className="num">{candidate.availableWeeks.length}</span> of{' '}
+          <span className="num">{match.weeks.length}</span> weeks
+        </span>
+        <span>
+          Availability ×<span className="num">{num(candidate.availabilityFactor)}</span>
+        </span>
+        {candidate.busyWeeks.length > 0 && (
+          <span>Busy {candidate.busyWeeks.map(shortWeekLabel).join(', ')}</span>
+        )}
+      </div>
+
+      {candidate.matched.length > 0 && (
+        <table className="parts-table">
+          <thead>
+            <tr>
+              <th>Skill</th>
+              <th>Level</th>
+              <th>Claim</th>
+              <th className="num">Already covering</th>
+              <th className="num">Weight</th>
+              <th className="num">Adds</th>
+            </tr>
+          </thead>
+          <tbody>
+            {candidate.matched.map((skill) => (
+              <tr key={skill.skillId}>
+                <td>{skill.name}</td>
+                <td>{competencyLabel(skill.competency)}</td>
+                <td>{skill.approved ? 'Approved' : 'Self-declared'}</td>
+                <td className="num">{skill.alreadyCovering}</td>
+                <td className="num">{num(skill.weight)}</td>
+                <td className="num">{num(skill.contribution)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {candidate.missing.length > 0 && (
+        <div className="page-note" style={{ margin: 'var(--space-2) 0 0' }}>
+          Does not hold: {candidate.missing.map((skill) => skill.name).join(', ')}
+        </div>
+      )}
+
+      {canAssign && (
+        <div style={{ marginTop: 'var(--space-3)' }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={proposing !== null || candidate.availableWeeks.length === 0}
+            onClick={() =>
+              void assign(candidate.userId, candidate.name, candidate.availableWeeks)
+            }
+          >
+            {proposing === candidate.userId
+              ? 'Assigning…'
+              : `Assign for ${candidate.availableWeeks.length} ${
+                  candidate.availableWeeks.length === 1 ? 'week' : 'weeks'
+                }`}
+          </button>
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <>
@@ -192,6 +278,17 @@ export default function FindCrewPage() {
       </p>
 
       {actionError && <div className="action-error">{actionError}</div>}
+
+      {match.leads.length > 0 && (
+        <div className="settings-group">
+          <h2 className="section-title">Mission Lead needed</h2>
+          <p className="page-note">
+            This mission cannot be submitted until a Mission Lead is on its crew. Leads are never
+            counted as busy, so any of them can take it on.
+          </p>
+          <div className="match-list">{match.leads.map(renderCard)}</div>
+        </div>
+      )}
 
       <div className="settings-group">
         <h2 className="section-title">Skill coverage</h2>
@@ -240,95 +337,13 @@ export default function FindCrewPage() {
           </div>
         ) : (
           <div className="match-list">
-            {match.candidates.map((candidate) => (
-              <div key={candidate.userId} className="match-card">
-                <div className="match-card-head">
-                  <span className="match-name">{candidate.name}</span>
-                  <span style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
-                    {candidate.newSkillsCovered > 0 && (
-                      <span className="gap-badge">
-                        Closes {candidate.newSkillsCovered}{' '}
-                        {candidate.newSkillsCovered === 1 ? 'gap' : 'gaps'}
-                      </span>
-                    )}
-                    <span className="match-score">Score {num(candidate.score)}</span>
-                  </span>
-                </div>
-
-                <div className="match-metrics">
-                  <span>{roleLabel(candidate.role)}</span>
-                  <span>
-                    Free <span className="num">{candidate.availableWeeks.length}</span> of{' '}
-                    <span className="num">{match.weeks.length}</span> weeks
-                  </span>
-                  <span>
-                    Availability ×<span className="num">{num(candidate.availabilityFactor)}</span>
-                  </span>
-                  {candidate.busyWeeks.length > 0 && (
-                    <span>Busy {candidate.busyWeeks.map(shortWeekLabel).join(', ')}</span>
-                  )}
-                </div>
-
-                {candidate.matched.length > 0 && (
-                  <table className="parts-table">
-                    <thead>
-                      <tr>
-                        <th>Skill</th>
-                        <th>Level</th>
-                        <th>Claim</th>
-                        <th className="num">Already covering</th>
-                        <th className="num">Weight</th>
-                        <th className="num">Adds</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {candidate.matched.map((skill) => (
-                        <tr key={skill.skillId}>
-                          <td>{skill.name}</td>
-                          <td>{competencyLabel(skill.competency)}</td>
-                          <td>{skill.approved ? 'Approved' : 'Self-declared'}</td>
-                          <td className="num">{skill.alreadyCovering}</td>
-                          <td className="num">{num(skill.weight)}</td>
-                          <td className="num">{num(skill.contribution)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-
-                {candidate.missing.length > 0 && (
-                  <div className="page-note" style={{ margin: 'var(--space-2) 0 0' }}>
-                    Does not hold: {candidate.missing.map((skill) => skill.name).join(', ')}
-                  </div>
-                )}
-
-                {canAssign && (
-                  <div style={{ marginTop: 'var(--space-3)' }}>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={proposing !== null || candidate.availableWeeks.length === 0}
-                      onClick={() =>
-                        void assign(candidate.userId, candidate.name, candidate.availableWeeks)
-                      }
-                    >
-                      {proposing === candidate.userId
-                        ? 'Assigning…'
-                        : `Assign for ${candidate.availableWeeks.length} ${
-                            candidate.availableWeeks.length === 1 ? 'week' : 'weeks'
-                          }`}
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
+            {match.candidates.map(renderCard)}
           </div>
         )}
       </div>
 
-      {/* Everyone the matcher had nothing to say about. A Mission Lead often
-          holds none of the required skills, and a mission cannot be submitted
-          without one, so this list has to reach the whole organization. */}
+      {/* Everyone the matcher had nothing to say about, so any member of the
+          organization can still be added by hand. */}
       <div className="settings-group">
         <h2 className="section-title">Everyone else</h2>
 

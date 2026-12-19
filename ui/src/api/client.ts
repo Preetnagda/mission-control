@@ -535,6 +535,8 @@ export interface MissionMatch {
   coverage: MatchCoverage[]
   /** Already ranked: gap-closers first, then score, then name. Do not re-sort. */
   candidates: MatchCandidate[]
+  /** Filled only while the mission has no live Mission Lead; same order rules. */
+  leads: MatchCandidate[]
   excluded: MatchExclusion[]
 }
 

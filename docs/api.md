@@ -767,6 +767,7 @@ Read-only: it proposes nobody, it only says who is worth proposing. Act on it wi
       "missing": [{ "skillId": "uuid", "name": "EVA Operations" }]
     }
   ],
+  "leads": [],
   "excluded": [
     { "userId": "uuid", "name": "Aaron Delgado", "reason": "already_assigned" }
   ]
@@ -797,6 +798,13 @@ more, then falls away linearly below that (a quarter of the weeks free → `0.5`
 availability is normal rather than a defect — `PUT /missions/:id/crew/:userId` books an explicit
 week list — so someone free for most of a mission ranks level with someone free for all of it.
 `availableWeeks` is exactly what you can book them for.
+
+### Mission Lead
+
+A mission cannot be submitted without a Mission Lead, so while it has no live lead every unassigned
+Mission Lead is listed in `leads`, ranked the same way as `candidates`. Leads without any required
+skill are included with a `score` of 0. While `leads` is filled, those leads appear only there.
+Once a lead is assigned, `leads` is empty.
 
 ### Who is left out
 
