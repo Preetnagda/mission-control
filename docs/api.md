@@ -72,7 +72,7 @@ UI release. The server enforces independently; hiding a control is a convenience
 | `mission:approve` | ✅ | | |
 | `match:run` | ✅ | ✅ | |
 | `assignment:create`, `assignment:delete` | ✅ | ✅ | |
-| `assignment:respond:own` | | | ✅ |
+| `assignment:respond:own` | ✅ | ✅ | ✅ |
 | `dashboard:org:read` | ✅ | ✅ | |
 
 Permissions ending in `:own` mean the server will additionally check ownership of the specific
@@ -887,16 +887,17 @@ Everything the caller has been asked to do, including answered and withdrawn req
 
 ## `PATCH /users/me/assignments/:requestId`
 
-**Requires** `assignment:respond:own` (Crew Members).
+**Requires** `assignment:respond:own` (every role — anyone can be put on a mission).
 
-The crew member's own accept or decline — their only agency over their schedule.
+The caller's own accept or decline — their only agency over their schedule.
 
 **Request**: `{ "status": "ACCEPTED" }` or `{ "status": "DECLINED" }`
 
 **204** → recorded.
 
 **400** `already_answered` if it is not `PROPOSED` — a decision is final, and re-asking is the
-lead's job. **404** `not_found` for another person's request.
+lead's job. **400** `last_mission_lead` if the caller is the mission's only Mission Lead and
+declines — the same rule as removing them; assign another lead first. **404** `not_found` for another person's request.
 
 Accepting changes nothing about the calendar: a `PROPOSED` request already held the weeks.
 **Declining releases them**, and they immediately become available to someone else.

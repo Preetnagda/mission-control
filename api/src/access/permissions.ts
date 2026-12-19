@@ -78,6 +78,8 @@ const ROLE_PERMISSIONS = {
     "match:run",
     "assignment:create",
     "assignment:delete",
+    // Anyone can be put on a mission, so anyone answers their own request.
+    "assignment:respond:own",
     "dashboard:org:read",
   ],
   MISSION_LEAD: [
@@ -95,6 +97,7 @@ const ROLE_PERMISSIONS = {
     "match:run",
     "assignment:create",
     "assignment:delete",
+    "assignment:respond:own",
     "dashboard:org:read",
   ],
   CREW_MEMBER: [

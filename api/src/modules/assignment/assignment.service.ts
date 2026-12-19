@@ -383,13 +383,19 @@ export const respond = async (
   auth: AuthContext,
   requestId: string,
   decision: 'ACCEPTED' | 'DECLINED',
-): Promise<{ ok: boolean; reason?: 'not_found' | 'already_answered' }> => {
+): Promise<{
+  ok: boolean;
+  reason?: 'not_found' | 'already_answered' | 'last_mission_lead';
+}> => {
   const [request] = await db
     .select({
       id: assignmentRequestTable.id,
+      missionId: assignmentRequestTable.missionId,
       status: assignmentRequestTable.status,
+      role: userTable.role,
     })
     .from(assignmentRequestTable)
+    .innerJoin(userTable, eq(userTable.id, assignmentRequestTable.userId))
     .where(
       and(
         eq(assignmentRequestTable.id, requestId),
@@ -402,6 +408,16 @@ export const respond = async (
   if (!request) return { ok: false, reason: 'not_found' };
   if (request.status !== 'PROPOSED') {
     return { ok: false, reason: 'already_answered' };
+  }
+
+  // The same rule as withdrawing: a mission never loses its only lead, or it
+  // could never be submitted.
+  if (
+    decision === 'DECLINED' &&
+    request.role === 'MISSION_LEAD' &&
+    !(await leadRemainsWithout(db, request.missionId, request.id))
+  ) {
+    return { ok: false, reason: 'last_mission_lead' };
   }
 
   await db.transaction(async (tx) => {

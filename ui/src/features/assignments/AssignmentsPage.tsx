@@ -184,6 +184,8 @@ function describeRespondError(error: unknown): string {
   switch (error.code) {
     case 'already_answered':
       return 'That request had already been answered. Showing where it stands now.'
+    case 'last_mission_lead':
+      return 'You are the only Mission Lead on this mission, so you cannot decline until another lead is assigned.'
     case 'forbidden':
       return 'Only the person asked can answer a request.'
     case 'not_found':

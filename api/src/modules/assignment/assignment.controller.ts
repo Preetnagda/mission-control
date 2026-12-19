@@ -148,10 +148,11 @@ export const listOwnAssignments: RequestHandler = async (req, res) => {
 /**
  * PATCH /api/users/me/assignments/:requestId
  *
- * The crew member's own accept or decline. Declining releases the weeks.
+ * The caller's own accept or decline. Declining releases the weeks.
  *
  * 204 → recorded
- * 400   validation_error | already_answered
+ * 400   validation_error | already_answered | last_mission_lead — the
+ *       mission's only Mission Lead cannot decline
  * 404   not_found — unknown request, or not the caller's
  */
 export const respondToAssignment: RequestHandler = async (req, res) => {

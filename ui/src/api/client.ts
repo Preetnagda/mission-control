@@ -569,9 +569,10 @@ export function listOwnAssignments(token: string): Promise<{ assignments: OwnAss
 }
 
 /**
- * The crew member's own accept or decline — their only agency over their
+ * The caller's own accept or decline — their only agency over their
  * schedule. Needs `assignment:respond:own`. A decision is final: answering
- * twice gives `already_answered`. Declining releases the weeks immediately.
+ * twice gives `already_answered`, and the only Mission Lead declining gives
+ * `last_mission_lead`. Declining releases the weeks immediately.
  */
 export function respondToAssignment(
   token: string,
